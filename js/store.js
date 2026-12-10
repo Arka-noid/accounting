@@ -64,7 +64,11 @@
     s.settings = Object.assign(settings(), s.settings || {});
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
-    for (const p of Presets.presets()) if (!s.scenarios.some(x => x.id === p.id)) s.scenarios.push(p);
+    for (const p of Presets.presets()) {
+      const mine = s.scenarios.find(x => x.id === p.id);
+      if (!mine) s.scenarios.push(p);
+      else if (mine.preset === p.id) mine.group = p.group;   // the drop-down group is not editable: follow the preset's
+    }
     for (const list of [s.income, s.expenses]) for (const e of list) if (!e.id) e.id = uid();
     if (!s.scenarios.some(x => x.id === s.active)) s.active = s.scenarios[0].id;
     if (!s.year) s.year = base.year;

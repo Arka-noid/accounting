@@ -224,6 +224,45 @@
       ]
     },
     {
+      id: 'eor-be', group: 'Belgium', name: 'EOR employee, e.g. Rippling (Belgium)',
+      description: 'You work from Belgium for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' Belgian contracts usually include a 13th month and double holiday pay: count them in the gross salary.',
+      values: [
+        ...EOR_VALUES(),
+        V('employer_rate', 'Employer social contributions (25 % base, plus sector and insurance costs)', 27, '%'),
+        V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
+        V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
+        regime('expat_regime', 'Belgian regime for inpatriate taxpayers', {
+          note: 'For 5 years, renewable for 3: a tax-free cost allowance of up to 35 % of your pay; up to 30 % of the pay (at most 90 000 € a year) is also free of social contributions.',
+          requires: [
+            'You are recruited abroad to work in Belgium (or seconded by a foreign company of the same group). With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.',
+            'In the 60 months before you start, you were not resident in Belgium and did not live within 150 km of the Belgian border.',
+            'Your gross pay is at least 70 000 € a year (no minimum for researchers).',
+            'The employer applies to the FPS Finance within 3 months of your first day of work.'
+          ],
+          check: 'gross >= expat_min_pay', checkFail: 'Your gross pay is below the minimum of the regime, so it does not apply here.',
+          sources: ['be_expat_fin', 'be_expat']
+        }),
+        V('expat_tax_pct', 'Expat regime: tax-free part of the pay', 35, '%'),
+        V('expat_ss_pct', 'Expat regime: part free of social contributions', 30, '%'), V('expat_ss_cap', 'Expat regime: cap on the part free of social contributions', 90000),
+        V('expat_min_pay', 'Expat regime: minimum gross pay', 70000),
+        ...BE_PERSONAL()
+      ],
+      lines: [
+        eorBudget(),
+        eorFee(),
+        sub('employer_costs', 'Employer social contributions (paid by the company)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health.' }),
+        subtotal('gross', 'Gross salary'),
+        info('expat_ok', 'Expat regime applies', fx('and(expat_regime, gross >= expat_min_pay)'), { display: 'yesno', hideZero: true, sources: ['be_expat'], note: 'For people recruited abroad who did not live within 150 km of Belgium in the previous five years; the employer applies within three months. Paid as a cost allowance on top of the salary.' }),
+        info('ss_exempt', 'Expat allowance free of social contributions', fx('if(expat_ok, min(gross * expat_ss_pct / 100, expat_ss_cap), 0)'), { hideZero: true, sources: ['be_expat'] }),
+        info('tax_exempt', 'Expat allowance free of income tax', fx('if(expat_ok, gross * expat_tax_pct / 100, 0)'), { hideZero: true, sources: ['be_expat'] }),
+        sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
+        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
+        beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
+        sub('special_soc', 'Special social security contribution', 'social', scale('gross - employee_soc', [[18592.02, 0], [21070.96, 9], [60181.95, 1.3], [null, 0]], { cap: 731.28 }), { sources: ['be_onss'], note: 'Withheld monthly; the scale shown is for a single person. For a couple it depends on the household\'s income.' }),
+        keep()
+      ]
+    },
+    {
       id: 'es-autonomo', group: 'Spain', name: 'Autónomo (Spain)',
       description: 'Self-employed in Spain, simplified direct estimation (estimación directa simplificada).',
       values: [
@@ -277,6 +316,45 @@
         esFamily(),
         info('salary_base', 'Taxable salary', fx('max(director_pay - cuota_personal - work_expenses, 0)')),
         ...esIrpf('salary_base'),
+        keep()
+      ]
+    },
+    {
+      id: 'eor-es', group: 'Spain', name: 'EOR employee, e.g. Rippling (Spain)',
+      description: 'You work from Spain for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' If you move to Spain for this job, the Beckham law can tax the salary at a flat 24 %.',
+      values: [
+        ...EOR_VALUES(),
+        V('employer_rate', 'Employer social security (23.6 % + unemployment 5.5 % + MEI and others, incl. 1.5 % accident cover)', 32.15, '%'),
+        V('employee_rate', 'Employee social security (4.7 % + unemployment 1.55 % + MEI and training)', 6.5, '%'),
+        V('max_base', 'Maximum contribution base per year (5 101.20 € a month)', 61214.40),
+        V('solid_1', 'Solidarity contribution, first 10 % above the maximum base', 1.15, '%'), V('solid_2', 'Solidarity contribution, 10 % to 50 % above', 1.25, '%'), V('solid_3', 'Solidarity contribution, beyond 50 % above', 1.46, '%'),
+        V('solid_employer_share', 'Part of the solidarity contribution paid by the employer', 83.33, '%'),
+        V('other_expenses', 'Fixed deduction for employment income', 2000),
+        regime('beckham', 'Beckham law: special regime for people moving to Spain', {
+          note: 'The year you become resident and the next five: 24 % on employment income up to 600 000 €, 47 % above, with no personal minimum or deductions. You are taxed like a non-resident, so most foreign income other than your salary is not taxed in Spain.',
+          requires: [
+            'You were not tax-resident in Spain in any of the 5 years before the year you move.',
+            'You move to Spain for work: an employment contract with a Spanish employer (an EOR\'s Spanish entity is one), remote work for a foreign company under the international teleworker visa, or as a director of a Spanish company.',
+            'You earn no income through a permanent establishment in Spain (no self-employed activity).',
+            'You opt in with form 149 within 6 months of registering with Spanish Social Security.'
+          ],
+          sources: ['es_lirpf', 'es_149']
+        }),
+        V('beckham_rate', 'Beckham law rate', 24, '%'), V('beckham_cap', 'Beckham law rate applies up to', 600000), V('beckham_top', 'Beckham law rate above that', 47, '%'),
+        ...ES_PERSONAL()
+      ],
+      lines: [
+        eorBudget(),
+        eorFee(),
+        sub('employer_costs', 'Employer social security (paid by the company)', 'social', fx('min(gross, max_base) * employer_rate / 100 + solidarity * solid_employer_share / 100'), { sources: ['es_cot', 'es_orden'], note: 'On pay up to the maximum base, plus the employer\'s part of the solidarity contribution.' }),
+        subtotal('gross', 'Gross salary'),
+        info('solidarity', 'Solidarity contribution on pay above the maximum base (total)', fx('max(min(gross, max_base * 1.1) - max_base, 0) * solid_1 / 100 + max(min(gross, max_base * 1.5) - max_base * 1.1, 0) * solid_2 / 100 + max(gross - max_base * 1.5, 0) * solid_3 / 100'), { hideZero: true, sources: ['es_solid'] }),
+        sub('employee_soc', 'Employee social security', 'social', fx('min(gross, max_base) * employee_rate / 100 + solidarity * (100 - solid_employer_share) / 100'), { sources: ['es_cot', 'es_orden'] }),
+        info('work_reduction', 'Reduction for low employment income', fx('if(beckham, 0, if(gross - employee_soc <= 14852, 7302, if(gross - employee_soc <= 17673.52, 7302 - 1.75 * (gross - employee_soc - 14852), if(gross - employee_soc <= 19747.5, 2364.34 - 1.14 * (gross - employee_soc - 17673.52), 0))))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 20 Ley 35/2006.' }),
+        info('tax_base', 'Taxable base', fx('if(beckham, 0, max(gross - employee_soc - other_expenses - work_reduction, 0))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 19 Ley 35/2006: social security and a flat 2 000 € are deducted.' }),
+        esFamily(),
+        ...esIrpf('tax_base').map(l => Object.assign(l, { hideZero: true })),
+        sub('beckham_tax', 'Tax under the Beckham law', 'tax', fx('if(beckham, min(gross, beckham_cap) * beckham_rate / 100 + max(gross - beckham_cap, 0) * beckham_top / 100, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 93 Ley 35/2006: the year you become resident and the next five, if you were not resident in Spain in the previous five years. Apply within six months of registering with Social Security. No personal minimum or deductions.' }),
         keep()
       ]
     },
@@ -370,85 +448,7 @@
       ]
     },
     {
-      id: 'eor-be', group: 'Employer of record', name: 'EOR employee, e.g. Rippling (Belgium)',
-      description: 'You work from Belgium for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' Belgian contracts usually include a 13th month and double holiday pay: count them in the gross salary.',
-      values: [
-        ...EOR_VALUES(),
-        V('employer_rate', 'Employer social contributions (25 % base, plus sector and insurance costs)', 27, '%'),
-        V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
-        V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
-        regime('expat_regime', 'Belgian regime for inpatriate taxpayers', {
-          note: 'For 5 years, renewable for 3: a tax-free cost allowance of up to 35 % of your pay; up to 30 % of the pay (at most 90 000 € a year) is also free of social contributions.',
-          requires: [
-            'You are recruited abroad to work in Belgium (or seconded by a foreign company of the same group). With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.',
-            'In the 60 months before you start, you were not resident in Belgium and did not live within 150 km of the Belgian border.',
-            'Your gross pay is at least 70 000 € a year (no minimum for researchers).',
-            'The employer applies to the FPS Finance within 3 months of your first day of work.'
-          ],
-          check: 'gross >= expat_min_pay', checkFail: 'Your gross pay is below the minimum of the regime, so it does not apply here.',
-          sources: ['be_expat_fin', 'be_expat']
-        }),
-        V('expat_tax_pct', 'Expat regime: tax-free part of the pay', 35, '%'),
-        V('expat_ss_pct', 'Expat regime: part free of social contributions', 30, '%'), V('expat_ss_cap', 'Expat regime: cap on the part free of social contributions', 90000),
-        V('expat_min_pay', 'Expat regime: minimum gross pay', 70000),
-        ...BE_PERSONAL()
-      ],
-      lines: [
-        eorBudget(),
-        eorFee(),
-        sub('employer_costs', 'Employer social contributions (paid by the company)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health.' }),
-        subtotal('gross', 'Gross salary'),
-        info('expat_ok', 'Expat regime applies', fx('and(expat_regime, gross >= expat_min_pay)'), { display: 'yesno', hideZero: true, sources: ['be_expat'], note: 'For people recruited abroad who did not live within 150 km of Belgium in the previous five years; the employer applies within three months. Paid as a cost allowance on top of the salary.' }),
-        info('ss_exempt', 'Expat allowance free of social contributions', fx('if(expat_ok, min(gross * expat_ss_pct / 100, expat_ss_cap), 0)'), { hideZero: true, sources: ['be_expat'] }),
-        info('tax_exempt', 'Expat allowance free of income tax', fx('if(expat_ok, gross * expat_tax_pct / 100, 0)'), { hideZero: true, sources: ['be_expat'] }),
-        sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
-        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
-        beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
-        sub('special_soc', 'Special social security contribution', 'social', scale('gross - employee_soc', [[18592.02, 0], [21070.96, 9], [60181.95, 1.3], [null, 0]], { cap: 731.28 }), { sources: ['be_onss'], note: 'Withheld monthly; the scale shown is for a single person. For a couple it depends on the household\'s income.' }),
-        keep()
-      ]
-    },
-    {
-      id: 'eor-es', group: 'Employer of record', name: 'EOR employee, e.g. Rippling (Spain)',
-      description: 'You work from Spain for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' If you move to Spain for this job, the Beckham law can tax the salary at a flat 24 %.',
-      values: [
-        ...EOR_VALUES(),
-        V('employer_rate', 'Employer social security (23.6 % + unemployment 5.5 % + MEI and others, incl. 1.5 % accident cover)', 32.15, '%'),
-        V('employee_rate', 'Employee social security (4.7 % + unemployment 1.55 % + MEI and training)', 6.5, '%'),
-        V('max_base', 'Maximum contribution base per year (5 101.20 € a month)', 61214.40),
-        V('solid_1', 'Solidarity contribution, first 10 % above the maximum base', 1.15, '%'), V('solid_2', 'Solidarity contribution, 10 % to 50 % above', 1.25, '%'), V('solid_3', 'Solidarity contribution, beyond 50 % above', 1.46, '%'),
-        V('solid_employer_share', 'Part of the solidarity contribution paid by the employer', 83.33, '%'),
-        V('other_expenses', 'Fixed deduction for employment income', 2000),
-        regime('beckham', 'Beckham law: special regime for people moving to Spain', {
-          note: 'The year you become resident and the next five: 24 % on employment income up to 600 000 €, 47 % above, with no personal minimum or deductions. You are taxed like a non-resident, so most foreign income other than your salary is not taxed in Spain.',
-          requires: [
-            'You were not tax-resident in Spain in any of the 5 years before the year you move.',
-            'You move to Spain for work: an employment contract with a Spanish employer (an EOR\'s Spanish entity is one), remote work for a foreign company under the international teleworker visa, or as a director of a Spanish company.',
-            'You earn no income through a permanent establishment in Spain (no self-employed activity).',
-            'You opt in with form 149 within 6 months of registering with Spanish Social Security.'
-          ],
-          sources: ['es_lirpf', 'es_149']
-        }),
-        V('beckham_rate', 'Beckham law rate', 24, '%'), V('beckham_cap', 'Beckham law rate applies up to', 600000), V('beckham_top', 'Beckham law rate above that', 47, '%'),
-        ...ES_PERSONAL()
-      ],
-      lines: [
-        eorBudget(),
-        eorFee(),
-        sub('employer_costs', 'Employer social security (paid by the company)', 'social', fx('min(gross, max_base) * employer_rate / 100 + solidarity * solid_employer_share / 100'), { sources: ['es_cot', 'es_orden'], note: 'On pay up to the maximum base, plus the employer\'s part of the solidarity contribution.' }),
-        subtotal('gross', 'Gross salary'),
-        info('solidarity', 'Solidarity contribution on pay above the maximum base (total)', fx('max(min(gross, max_base * 1.1) - max_base, 0) * solid_1 / 100 + max(min(gross, max_base * 1.5) - max_base * 1.1, 0) * solid_2 / 100 + max(gross - max_base * 1.5, 0) * solid_3 / 100'), { hideZero: true, sources: ['es_solid'] }),
-        sub('employee_soc', 'Employee social security', 'social', fx('min(gross, max_base) * employee_rate / 100 + solidarity * (100 - solid_employer_share) / 100'), { sources: ['es_cot', 'es_orden'] }),
-        info('work_reduction', 'Reduction for low employment income', fx('if(beckham, 0, if(gross - employee_soc <= 14852, 7302, if(gross - employee_soc <= 17673.52, 7302 - 1.75 * (gross - employee_soc - 14852), if(gross - employee_soc <= 19747.5, 2364.34 - 1.14 * (gross - employee_soc - 17673.52), 0))))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 20 Ley 35/2006.' }),
-        info('tax_base', 'Taxable base', fx('if(beckham, 0, max(gross - employee_soc - other_expenses - work_reduction, 0))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 19 Ley 35/2006: social security and a flat 2 000 € are deducted.' }),
-        esFamily(),
-        ...esIrpf('tax_base').map(l => Object.assign(l, { hideZero: true })),
-        sub('beckham_tax', 'Tax under the Beckham law', 'tax', fx('if(beckham, min(gross, beckham_cap) * beckham_rate / 100 + max(gross - beckham_cap, 0) * beckham_top / 100, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 93 Ley 35/2006: the year you become resident and the next five, if you were not resident in Spain in the previous five years. Apply within six months of registering with Social Security. No personal minimum or deductions.' }),
-        keep()
-      ]
-    },
-    {
-      id: 'eor-it', group: 'Employer of record', name: 'EOR employee, e.g. Rippling (Italy)',
+      id: 'eor-it', group: 'Italy', name: 'EOR employee, e.g. Rippling (Italy)',
       description: 'You work from Italy for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' The gross salary (RAL) includes the 13th and, in some contracts, 14th month.',
       values: [
         ...EOR_VALUES(),

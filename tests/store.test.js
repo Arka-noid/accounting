@@ -14,7 +14,7 @@ test('fresh state: demo year with every preset', () => {
   assert.strictEqual(a.income, 105600);
   assert.strictEqual(a.expenses, 5400);
   assert.strictEqual(a.unpaidCount, 2);
-  assert.deepStrictEqual(s.scenarios.map(x => x.id), ['be-smart', 'be-self', 'be-srl', 'es-autonomo', 'es-sl', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-be', 'eor-es', 'eor-it', 'generic']);
+  assert.deepStrictEqual(s.scenarios.map(x => x.id), ['be-smart', 'be-self', 'be-srl', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it', 'generic']);
 });
 
 test('migration from the first version keeps invoices and expenses', () => {
@@ -45,4 +45,18 @@ test('repair adds missing presets and settings without dropping data', () => {
   assert.strictEqual(s.scenarios.length, 13);
   assert.strictEqual(s.active, 'mine');
   assert.ok(s.settings.categories.includes('Home office'));
+});
+
+test('repair moves ready-made scenarios into their current group, keeping edits', () => {
+  const Presets = require('../js/presets.js');
+  const old = Object.assign(Presets.preset('eor-es'), { group: 'Employer of record', edited: true });
+  old.values.find(v => v.key === 'eor_fee_month').value = 450;
+  const mine = { id: 'my-x', name: 'Mine', group: 'My scenarios', values: [], lines: [] };
+  const s = Store.load(memory({ [Store.KEY]: JSON.stringify({ income: [], expenses: [], scenarios: [old, mine], active: 'eor-es' }) }), '2026-12-10');
+  const es = s.scenarios.find(x => x.id === 'eor-es');
+  assert.strictEqual(es.group, 'Spain');
+  assert.strictEqual(es.edited, true);
+  assert.strictEqual(es.values.find(v => v.key === 'eor_fee_month').value, 450);
+  assert.strictEqual(s.scenarios.find(x => x.id === 'my-x').group, 'My scenarios');
+  assert.ok(s.scenarios.every(x => !x.preset || x.group !== 'Employer of record'));
 });

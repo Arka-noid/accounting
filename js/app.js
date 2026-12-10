@@ -42,7 +42,7 @@
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(s);
     }
-    const order = ['My scenarios', 'Belgium', 'Spain', 'Italy', 'Employer of record', 'Other'];
+    const order = ['My scenarios', 'Belgium', 'Spain', 'Italy', 'Other'];
     return [...groups].sort((a, b) => (order.indexOf(a[0]) + 99) % 99 - (order.indexOf(b[0]) + 99) % 99)
       .map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(s => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}${s.edited ? ' (edited)' : ''}</option>`).join('')}</optgroup>`).join('');
   }
