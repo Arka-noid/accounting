@@ -87,6 +87,7 @@
     for (const p of Presets.presets()) {
       const mine = s.scenarios.find(x => x.id === p.id);
       if (!mine) s.scenarios.push(p);
+      else if (mine.preset === p.id && !mine.edited) Object.assign(mine, p);   // never edited: follow the updated preset (new regimes, fixed figures)
       else if (mine.preset === p.id) mine.group = p.group;   // the drop-down group is not editable: follow the preset's
     }
     for (const list of [s.income, s.expenses]) for (const e of list) if (!e.id) e.id = uid();
