@@ -2,47 +2,73 @@
 
 **Open the app: [arka-noid.github.io/accounting](https://arka-noid.github.io/accounting/)** (password required)
 
-A small, private accounting web app. Enter your invoices and expenses once, choose a **scenario** from the drop-down, and get the full breakdown: expenses, fees, social contributions, taxes, and what you keep, line by line, with the rule and the source behind each figure.
+A simple personal accountant in the browser. Book your invoices and expenses, keep an eye on VAT and unpaid invoices, and see what you really keep under the way you work: Smart, self-employed, a company, or a scenario you build yourself.
 
 - No server, no build step, no dependencies: plain HTML, CSS and JavaScript.
-- Your data stays in your browser (localStorage). Export it as JSON to back it up or move it.
+- Your data stays in your browser (localStorage). Download a backup from Settings.
 - The app sits behind a password screen.
 
-## Getting started
+## Pages
 
-Open `index.html` in a browser, or serve the folder:
+| Page | What it does |
+|---|---|
+| **Dashboard** | The year at a glance: income, expenses, profit, unpaid invoices, a monthly chart, and, for the scenario you pick, what you keep, the taxes and contributions, how much to set aside from every invoice, and the VAT due this quarter. Switch between *entries so far* and a *projected full year*. Compare every scenario on the same books. |
+| **Income** | Your invoices: date, number, client, description, amount excl. VAT, VAT rate, paid or unpaid. Search, filter, export to CSV. |
+| **Expenses** | Your costs: date, supplier, description, category, amount, VAT, and the deductible share. Totals by category. |
+| **VAT** | Per quarter: VAT collected, VAT on expenses, balance to pay or refund. |
+| **Scenarios** | Ready-made scenarios and your own, built from line items. |
+| **Settings** | Your name, number format and currency, VAT registration, expense categories, backup and restore, CSV export. |
+
+## Scenarios
+
+A scenario is a list of **line items** worked through from top to bottom on a running total, plus **your values**: the numbers you may want to change, such as rates, salaries and thresholds.
+
+Each line:
+- **adds** to the total, **subtracts** from it, shows a **subtotal**, or is **information only**;
+- is calculated as:
+  - **from your books**: income, VAT collected, or expenses, optionally only some categories;
+  - **a fixed amount**: per year or per month;
+  - **a percentage of an amount**: with an optional minimum or maximum base and a cap;
+  - **a tax scale**: progressive brackets, with an optional tax-free allowance, other income taxed first, and a surcharge;
+  - **a lookup table**: the value of the band an amount falls in;
+  - **a formula**;
+- has a **category** (expenses, social contributions, taxes, fees, kept in the company), which feeds the dashboard.
+
+Every field that takes a number also takes a formula:
+- `director_pay * 12`
+- `max(profit, 0) * tax_rate / 100`
+- `if(company_year >= 3, 18, 30)`
+
+You can use:
+- `+ - * /` and brackets;
+- comparisons (`< <= > >= == !=`, which give 1 or 0);
+- `min`, `max`, `round`, `abs`, `if`, `and`, `or`, `not`;
+- the name of any value or line, even one further down. The scenario is recalculated until the figures settle, which handles circular rules such as contributions computed on income after those contributions.
+
+Ready-made scenarios (2026 rules, each line cites its source):
+
+| Scenario | Situation |
+|---|---|
+| Smart (Belgium) | Employee of the Smart cooperative. From Smart's own guide: 6.5 % contribution on revenue excl. VAT, reimbursed expenses, salary budget = gross salary × 1.55, employee contributions 13.07 %, Smart's withholding table, the 30 € cooperative share |
+| Self-employed (Belgium) | Main activity: social contributions, income tax, real or flat-rate expenses |
+| Company SRL (Belgium) | Director pay plus dividends, 20 % / 25 % corporate tax, minimum director pay, VVPRbis |
+| Autónomo (Spain) | RETA cuota by income band, simplified direct estimation, state and regional IRPF |
+| Company SL (Spain) | Administrator salary plus dividends, micro-company corporate tax, savings scale |
+| Any country (generic) | Social contributions as a percentage, a tax scale and an allowance |
+
+Edit any of them: a ready-made scenario shows *(edited)* and can be reset. **Duplicate** makes your own copy, **New scenario** starts from a blank one or a copy, and scenarios can be exported and imported as JSON.
+
+## Running it locally
 
 ```bash
 npm start
 ```
 
-Sign in with the password, then:
-
-1. **Invoices**: one line per invoice (client, month, amount excl. VAT, VAT rate).
-2. **Expenses**: yearly amounts, marked *structural* (fixed costs of the activity) or *direct* (costs of a specific project), with the deductible share.
-3. **Situation**: anything else that changes the result (other income, company year, local surcharge, children…).
-4. **Scenario**: pick one from the drop-down to see its breakdown. Open **Compare all scenarios** to see them side by side.
-
-## Scenarios
-
-Each scenario is a template: a calculation model plus editable parameters (rates, brackets, thresholds).
-
-| Scenario | Model | Situation |
-|---|---|---|
-| Smart (Belgium) | `be_smart` | Working as an employee through the Smart cooperative |
-| Self-employed (Belgium) | `be_selfemployed` | Self-employed as a main activity: social contributions, income tax, real or flat-rate expenses |
-| Company SRL (Belgium) | `be_company` | One-person company: director pay + dividends, corporate tax |
-| Autónomo (Spain) | `es_autonomo` | Self-employed in Spain |
-| Company SL (Spain) | `es_sl` | One-person company in Spain |
-| Any country (generic) | `generic` | Social contribution %, tax brackets and allowances you set for any country |
-
-From the scenario bar you can **duplicate** a scenario into your own variant, **edit** it, **reset** a built-in one to its defaults, or **delete** your own. Scenarios can be exported and imported as JSON.
-
-The **Investing (ETF)** tab compares investing company profit personally or through the company.
+Or open `index.html` in a browser.
 
 ## Password
 
-The login screen checks the password against a salted PBKDF2 hash stored in `js/auth-config.js`; the password itself is never stored. To change it:
+The login screen checks the password against a salted PBKDF2 hash in `js/auth-config.js`; the password itself is never stored. To change it:
 
 ```bash
 npm run set-password -- "your new password"
@@ -50,13 +76,15 @@ npm run set-password -- "your new password"
 
 Then commit and push `js/auth-config.js`. Changing the password signs out every browser.
 
-This is a gate for a static site: it hides the app from casual visitors, but the source files stay readable by anyone who can reach the repository or the site. Your invoices and expenses are not in the repository; they live only in your own browser.
+This hides the app from visitors; it does not hide the source code, which anyone can read in a public repository. Your invoices and expenses are not in the repository: they live only in your browser.
 
 ## Tests
 
 ```bash
 npm test
 ```
+
+The tests cover the formula language, the engine, the bookkeeping totals, data migration and the password hash. The ready-made scenarios are checked against reference figures, and the Smart scenario against the worked example in Smart's guide (1 000 € invoiced: 65 € contribution, 935 € budget, 603 € gross, 468 € net).
 
 ## Disclaimer
 

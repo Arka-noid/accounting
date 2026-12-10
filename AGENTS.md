@@ -4,39 +4,51 @@ Guidance for AI coding agents (and humans) working on this repository.
 
 ## What this is
 
-A static, client-side accounting app. The user enters invoices and expenses once, selects a scenario (template) in a drop-down, and sees a line-by-line breakdown of what they keep. It is served as plain files (GitHub Pages) behind a client-side password gate.
+A static, client-side personal accounting app: income, expenses, VAT, and **scenarios** made of line items that turn the books into "what you keep". It is served as plain files (GitHub Pages) behind a client-side password gate. All user data lives in the browser's localStorage.
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `index.html` | Login screen (`#login`) and the app shell (`#app`, hidden until sign-in). Loads `auth-config.js` and `auth.js`; `Auth.gate()` then loads the app scripts. |
-| `js/auth.js` | Password gate (UMD: works in the browser and in Node). PBKDF2-SHA256 via Web Crypto. |
-| `js/auth-config.js` | Generated salt + hash. Never edit by hand, never put a plain password in the repo. |
+| `index.html` | Login screen (`#login`) and the app shell (`#app`, hidden until sign-in). `Auth.gate()` loads the app scripts in order. |
+| `js/auth.js`, `js/auth-config.js` | Password gate (PBKDF2-SHA256 via Web Crypto). `auth-config.js` is generated: never edit it by hand, never commit a plain password. |
 | `scripts/set-password.js` | `npm run set-password -- "…"` regenerates `auth-config.js`. |
-| `js/templates.js` | Built-in scenarios: `SOURCES` (citations), `SCHEMAS` (editor fields per model), `DEFAULTS` (templates). |
-| `js/engine.js` | Pure calculation. One function per model in `MODELS`; also `aggregate()` and `investProjection()`. No DOM. |
-| `js/app.js` | UI: inputs tabs, scenario drop-down, summary, breakdown, editor, comparison, import/export. State in localStorage under `accounting-app-v1`. |
-| `css/style.css` | All styles. Light/dark through `light-dark()`. |
-| `tests/*.test.js` | `node:test` suites for the engine and the auth hash. |
+| `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection) and `run()` (evaluates a scenario). No DOM. |
+| `js/presets.js` | Ready-made scenarios as line items, and `SOURCES` (citations). |
+| `js/store.js` | State shape, demo data, migration from the v1 state, `repair()` on load. Pure. |
+| `js/ui.js` | Shared helpers: escaping, number formats, the dialog form, downloads, CSV. |
+| `js/app.js` | State loading and saving, the hash router, the scenario select, the breakdown table, the split bar. |
+| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
+| `css/style.css` | All styles: one design system, light and dark via `light-dark()`. |
+| `tests/*.test.js` | `node:test` suites. |
+
+## The scenario model
+
+- A scenario is `{ id, name, description, group, values: [{ key, label, value, unit }], lines: [...] }`. Ready-made ones also carry `preset` (their id) and `edited`.
+- A line is `{ key, label, effect, bucket, calc, hideZero, display, note, sources }`:
+  - `effect`: `add` | `subtract` | `subtotal` | `info`;
+  - `bucket`: `income` | `expenses` | `social` | `tax` | `fees` | `retained` | `none`;
+  - `calc.type`: `data` | `fixed` | `percent` | `scale` (`mode: progressive | band`) | `formula`.
+- Any number in a `calc` may be a number or a formula string. Names: value keys, line keys, `total` (the running total before the line), `income`, `vat`, `expenses`, `expenses_deductible`, `expenses_nondeductible`, `months`.
+- `run()` iterates the whole list until the values settle (at most 200 passes). Lines may refer to later lines.
+- Invariant, tested for every preset: `net + expenses + social + tax + fees + retained = income`. Money that only moves between the company and you (director pay) goes in bucket `none`, once subtracted and once added.
 
 ## Rules
 
-- **No build step, no dependencies.** Plain ES2020+ JavaScript, loaded with `<script>` tags. Do not add a bundler, framework or npm packages without being asked.
-- **Engine stays pure.** `engine.js` and `templates.js` must run in Node (`module.exports`) and in the browser (globals `Engine`, `Templates`). No DOM or storage access there.
-- **Every model returns** `{ net, buckets: { soc, tax, fees, exp, retained }, lines, notes }`, and `net + soc + tax + fees + exp + retained` must equal what was invoiced (a test checks it for every built-in template).
-- **Rates are percentages** (`20.5` means 20.5 %). Brackets are `[[upperLimit | null, ratePct], …]`, `null` = no upper limit.
-- **Cite sources.** A calculation line with a legal basis gets `basis` text and `src` keys pointing into `SOURCES`; mark `o: true` only for government or parliament sources.
-- **Bump the asset version on every change to `js/` or `css/`.** `index.html` loads each file with `?v=<version>` so browsers never mix a new page with old cached files (GitHub Pages caches for 10 minutes). Change `version` in `package.json` and every `?v=` in `index.html` together; `tests/assets.test.js` checks it.
-- **Escape user text** with `esc()` before putting it in HTML.
-- **Saved state is user data.** If you change the shape of the state in `app.js`, migrate old states on load; do not wipe them. New built-in templates are added to saved states automatically.
+- **No build step, no dependencies.** Plain ES2020+ JavaScript loaded with `<script>` tags. Do not add a bundler, framework or npm packages unless asked.
+- **Engine, presets and store stay pure** and run in Node (`module.exports`) and in the browser (globals `Engine`, `Presets`, `Store`).
+- **No `eval`.** Formulas go through `Engine.compile`.
+- **Presets must keep their tests passing.** When you change a rate, update its source in `SOURCES` and the test that pins it. Mark a source `k: 'official'` only for government or parliament sources; `provider` is the organisation's own documents (e.g. Smart's guide).
+- **Bump the asset version on every change to `js/` or `css/`.** `index.html` loads each file with `?v=<version>`, so browsers never mix a new page with old cached files (GitHub Pages caches for 10 minutes). Change `version` in `package.json` and every `?v=` in `index.html` together; `tests/assets.test.js` checks it. A new script file must also be added to the list in `Auth.gate(...)`.
+- **Nothing gets cut.** Inputs that can hold long text (formulas, labels) are growing `textarea.auto`. Editing entries happens in the dialog form (`UI.form`), not in table cells. Tables become cards on phones.
+- **Escape user text** with `UI.esc()` before putting it in HTML.
+- **Saved state is user data.** If you change its shape, migrate it in `Store.repair` or `Store.migrate`; never wipe it. The old `accounting-app-v1` key is read once and never deleted.
 
-## Adding a scenario
+## Adding a ready-made scenario
 
-1. If the logic is new, add a model function in `js/engine.js` and register it in `MODELS`.
-2. Add its editable fields to `SCHEMAS` in `js/templates.js`.
-3. Add a template to `DEFAULTS` with a unique `id`, a `country` code (`BE`, `ES`, … — it sets the drop-down group; add the name to `COUNTRIES` in `app.js` for a new country), `model`, `description` and `params`.
-4. Add a test in `tests/engine.test.js`, ideally checked against a figure from an official simulator.
+1. Write it in `js/presets.js` with the builders there (`add`, `sub`, `info`, `subtotal`, `data`, `fixed`, `pct`, `scale`, `fx`): a unique `id`, a `group` (the drop-down group), `values` and `lines`. Cite sources.
+2. Add a test in `tests/engine.test.js`, ideally against a figure from an official simulator or the provider's own worked example.
+3. Existing saved states pick it up automatically (`Store.repair`).
 
 ## Commands
 
@@ -54,4 +66,4 @@ npm run set-password -- "new password"
 
 ## Security note
 
-The password gate only hides the UI of a static site; the code is public if the repository or site is. Do not commit secrets or personal financial data. User data lives in the browser's localStorage only.
+The password gate only hides the UI of a static site; the code is public if the repository is. Do not commit secrets or personal financial data.

@@ -1,0 +1,89 @@
+/*
+ * App state: shape, demo data, migration from the first version, and repair on load.
+ * Pure functions (no localStorage here) so they run in Node tests. app.js loads and saves.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./presets.js'));
+  else root.Store = factory(root.Presets);
+})(typeof self !== 'undefined' ? self : this, function (Presets) {
+  'use strict';
+  const KEY = 'accounting-app-v2';
+  const OLD_KEY = 'accounting-app-v1';
+  const CATEGORIES = ['Home office', 'Office & fixed costs', 'Software & equipment', 'Travel', 'Project costs', 'Subcontracting', 'Training', 'Insurance', 'Other'];
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const pad = n => String(n).padStart(2, '0');
+
+  const settings = () => ({ name: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice() });
+
+  /** Demo year: 12 invoices of 8 800 € (two not paid yet) and 5 400 € of expenses. */
+  function demo(year) {
+    const income = Array.from({ length: 12 }, (_, i) => ({
+      id: uid(), date: `${year}-${pad(i + 1)}-15`, number: `${year}-${pad(i + 1)}`, client: i % 3 === 2 ? 'Client B' : 'Client A',
+      description: 'Monthly services', amount: 8800, vat: 21, paid: i < 10
+    }));
+    const e = (m, d, supplier, description, category, amount, vat) => ({ id: uid(), date: `${year}-${pad(m)}-${pad(d)}`, supplier, description, category, amount, vat, deductiblePct: 100 });
+    const expenses = [
+      ...Array.from({ length: 12 }, (_, i) => e(i + 1, 1, 'Landlord', 'Rent share for the home office', 'Home office', 300, 0)),
+      ...Array.from({ length: 12 }, (_, i) => e(i + 1, 5, 'Telecom provider', 'Internet and phone', 'Office & fixed costs', 50, 21)),
+      e(1, 10, 'Software vendor', 'Yearly software subscriptions', 'Software & equipment', 600, 21),
+      e(3, 12, 'Rail company', 'Train tickets to client', 'Travel', 100, 0), e(6, 12, 'Rail company', 'Train tickets to client', 'Travel', 100, 0),
+      e(9, 12, 'Rail company', 'Train tickets to client', 'Travel', 100, 0), e(11, 12, 'Rail company', 'Train tickets to client', 'Travel', 100, 0),
+      e(5, 20, 'Supplier', 'Materials for a project', 'Project costs', 200, 21)
+    ];
+    return { income, expenses };
+  }
+
+  function fresh(today) {
+    const year = +String(today).slice(0, 4);
+    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: true, notice: null, page: 'dashboard' }, demo(year));
+  }
+
+  /** Convert a first-version state (yearly totals, model templates) into a v2 state. */
+  function migrate(old, today) {
+    const s = fresh(today), year = s.year;
+    const inputs = old.inputs || {};
+    s.income = (inputs.invoices || []).map((x, i) => ({
+      id: uid(), date: `${year}-${pad(Math.min(Math.max(+x.month || 1, 1), 12))}-15`, number: '', client: x.client || '', description: '',
+      amount: +x.amount || 0, vat: x.vat == null ? 21 : +x.vat, paid: true, _order: i
+    })).map(({ _order, ...x }) => x);
+    s.expenses = (inputs.expenses || []).map(x => ({
+      id: uid(), date: `${year}-01-01`, supplier: '', description: x.label || '',
+      category: x.smartReimbursed === false ? 'Home office' : x.category === 'direct' ? 'Project costs' : 'Office & fixed costs',
+      amount: +x.amount || 0, vat: 0, deductiblePct: x.deductiblePct == null ? 100 : +x.deductiblePct
+    }));
+    s.demo = false;
+    const custom = (old.templates || []).filter(t => !t.builtin || t.modified);
+    s.notice = 'Your invoices and expenses were moved to the new version (each yearly expense is dated 1 January). Scenarios are now built from line items, so ' +
+      (custom.length ? custom.length + ' edited or custom template(s) from the old version could not be carried over; they are still saved in this browser.' : 'the old templates were replaced by the new presets.');
+    return s;
+  }
+
+  /** Fill in anything missing (new presets, settings, categories). Never drops user data. */
+  function repair(s, today) {
+    const base = fresh(today);
+    s.settings = Object.assign(settings(), s.settings || {});
+    if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
+    for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
+    for (const p of Presets.presets()) if (!s.scenarios.some(x => x.id === p.id)) s.scenarios.push(p);
+    for (const list of [s.income, s.expenses]) for (const e of list) if (!e.id) e.id = uid();
+    if (!s.scenarios.some(x => x.id === s.active)) s.active = s.scenarios[0].id;
+    if (!s.year) s.year = base.year;
+    if (!s.basis) s.basis = 'entries';
+    s.version = 2;
+    return s;
+  }
+
+  /** Load from a storage object (localStorage in the browser). */
+  function load(storage, today) {
+    let s = null;
+    try { s = JSON.parse(storage.getItem(KEY)); } catch (e) { s = null; }
+    if (!s) {
+      let old = null;
+      try { old = JSON.parse(storage.getItem(OLD_KEY)); } catch (e) { old = null; }
+      s = old && old.inputs ? migrate(old, today) : fresh(today);
+    }
+    return repair(s, today);
+  }
+
+  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load };
+});

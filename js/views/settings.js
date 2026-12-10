@@ -1,0 +1,91 @@
+/* Settings: you, VAT, expense categories, backups. */
+(function () {
+  'use strict';
+  const { esc } = UI;
+  const LOCALES = [['fr-BE', 'Belgium (French)'], ['nl-BE', 'Belgium (Dutch)'], ['en-GB', 'English'], ['es-ES', 'Spain'], ['it-IT', 'Italy'], ['de-DE', 'Germany'], ['fr-FR', 'France']];
+  const CURRENCIES = [['EUR', 'Euro (€)'], ['USD', 'US dollar ($)'], ['GBP', 'Pound (£)'], ['CHF', 'Swiss franc (CHF)']];
+  const opt = (list, v) => list.map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+
+  function render(root) {
+    const S = App.S, st = S.settings;
+    const used = c => S.expenses.filter(e => e.category === c).length;
+    root.innerHTML = `<div class="page-head"><h1>Settings</h1></div>
+      <section class="card"><h2>You</h2><div class="form-grid">
+        <div class="field"><label for="s-name">Your name or business name</label><input id="s-name" data-s="name" value="${esc(st.name)}"></div>
+        <div class="field"><label for="s-locale">Number and date format</label><select id="s-locale" data-s="locale">${opt(LOCALES, st.locale)}</select></div>
+        <div class="field"><label for="s-cur">Currency</label><select id="s-cur" data-s="currency">${opt(CURRENCIES, st.currency)}</select></div>
+      </div></section>
+
+      <section class="card"><h2>VAT</h2><div class="form-grid">
+        <div class="field check wide"><label><input type="checkbox" data-s="vatRegistered"${st.vatRegistered ? ' checked' : ''}> I charge VAT on my invoices</label><small>Turn off under a small-business VAT exemption (franchise) or if your activity is exempt.</small></div>
+        <div class="field"><label for="s-vat">Default VAT rate for new entries (%)</label><input id="s-vat" data-s="defaultVat" inputmode="decimal" value="${esc(st.defaultVat)}"></div>
+      </div></section>
+
+      <section class="card"><h2>Expense categories</h2>
+        <p class="muted">Renaming a category updates your expenses and the scenario lines that use it.</p>
+        <ul class="cat-list">${st.categories.map((c, i) => `<li><span>${esc(c)}</span><span class="muted">${used(c)} expense${used(c) === 1 ? '' : 's'}</span>
+          <button type="button" data-rename="${i}">Rename</button><button type="button" class="icon" data-remove="${i}" aria-label="Remove ${esc(c)}"${used(c) ? ' disabled title="In use"' : ''}>✕</button></li>`).join('')}</ul>
+        <button type="button" data-act="add-cat">Add category</button>
+      </section>
+
+      <section class="card"><h2>Your data</h2>
+        <p class="muted">Everything is stored in this browser only. Download a backup regularly, and to move to another device.</p>
+        <div class="row">
+          <button type="button" class="primary" data-act="backup">Download a backup</button>
+          <button type="button" data-act="restore">Restore a backup</button>
+          <button type="button" data-act="csv">Export all entries (CSV)</button>
+          ${S.demo ? '<button type="button" data-act="clear-demo">Clear demo data</button>' : ''}
+          <button type="button" class="danger" data-act="reset">Erase everything</button>
+        </div>
+      </section>
+
+      <section class="card"><h2>Password</h2>
+        <p class="muted">The password screen hides the app from visitors of the site. To change the password, run <code>npm run set-password -- "new password"</code> in the project and publish <code>js/auth-config.js</code>.</p>
+      </section>`;
+
+    root.addEventListener('change', e => {
+      const el = e.target, k = el.dataset.s; if (!k) return;
+      st[k] = el.type === 'checkbox' ? el.checked : k === 'defaultVat' ? UI.parseNum(el.value) : el.value;
+      App.save(); App.render();
+    });
+    root.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const d = b.dataset;
+      if (d.rename) {
+        const old = st.categories[+d.rename];
+        const out = await UI.form('Rename category', [{ key: 'name', label: 'Name', required: true, wide: true }], { name: old }, { validate: o => (o.name !== old && st.categories.includes(o.name) ? 'That category already exists.' : '') });
+        if (!out || out.name === old) return;
+        st.categories[+d.rename] = out.name;
+        for (const x of S.expenses) if (x.category === old) x.category = out.name;
+        for (const s of S.scenarios) for (const l of s.lines) if (l.calc && Array.isArray(l.calc.categories)) l.calc.categories = l.calc.categories.map(c => (c === old ? out.name : c));
+        App.save(); App.render();
+      } else if (d.remove) { st.categories.splice(+d.remove, 1); App.save(); App.render(); }
+      else if (d.act === 'add-cat') {
+        const out = await UI.form('New category', [{ key: 'name', label: 'Name', required: true, wide: true }], { name: '' }, { validate: o => (st.categories.includes(o.name) ? 'That category already exists.' : '') });
+        if (out) { st.categories.push(out.name); App.save(); App.render(); }
+      } else if (d.act === 'backup') UI.download(`accounting-backup-${UI.today()}.json`, JSON.stringify(S, null, 2));
+      else if (d.act === 'restore') {
+        const txt = await UI.pickFile(); if (!txt) return;
+        try {
+          const x = JSON.parse(txt);
+          if (!x || !Array.isArray(x.income) || !Array.isArray(x.expenses)) throw new Error('this is not a backup of this app');
+          if (!confirm('Replace all your current data with this backup?')) return;
+          const fresh = Store.repair(x, UI.today());
+          for (const k of Object.keys(S)) delete S[k];
+          Object.assign(S, fresh); App.save(); App.render();
+        } catch (err) { alert('Could not restore: ' + err.message); }
+      } else if (d.act === 'csv') {
+        const rows = [['type', 'date', 'party', 'description', 'category', 'amount_excl_vat', 'vat_rate', 'deductible_pct', 'paid'],
+          ...S.income.map(x => ['income', x.date, x.client, x.description, '', x.amount, x.vat, '', x.paid ? 'yes' : 'no']),
+          ...S.expenses.map(x => ['expense', x.date, x.supplier, x.description, x.category, x.amount, x.vat, x.deductiblePct, ''])];
+        UI.download(`accounting-${UI.today()}.csv`, UI.csv(rows), 'text/csv');
+      } else if (d.act === 'clear-demo' && confirm('Remove all demo invoices and expenses?')) { S.income = []; S.expenses = []; S.demo = false; App.save(); App.render(); }
+      else if (d.act === 'reset' && confirm('Erase all invoices, expenses, scenarios and settings in this browser? Download a backup first if you may need them.')) {
+        const fresh = Store.fresh(UI.today()); fresh.income = []; fresh.expenses = []; fresh.demo = false;
+        for (const k of Object.keys(S)) delete S[k];
+        Object.assign(S, fresh); App.save(); App.render();
+      }
+    });
+  }
+  (window.Views = window.Views || {}).settings = { render };
+})();

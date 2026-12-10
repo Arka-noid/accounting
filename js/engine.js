@@ -1,10 +1,20 @@
 /*
- * Calculation engine.
- * Every model receives (params, inputs, situation) and returns
- *   { net, buckets: {soc, tax, fees, exp, retained}, lines: [...], notes: [...] }
- * Lines: { label, amount, kind: 'total'|'group'|undefined, src: [sourceKey], basis: 'text' }
- * All rates in params are percentages (20.5 means 20,5 %).
- * Brackets are arrays of [upperLimit|null, ratePct]; null means "no upper limit".
+ * Calculation engine. Pure: no DOM, no storage. Runs in the browser (global `Engine`) and in Node.
+ *
+ * A scenario is a list of line items evaluated top to bottom on a running total:
+ *   { id, name, values: [{ key, label, value, unit }], lines: [line, ...] }
+ *   line = { key, label, effect, bucket, calc, hideZero, display, note, sources }
+ *     effect: 'add' | 'subtract' | 'subtotal' | 'info'
+ *     bucket: 'income' | 'expenses' | 'social' | 'tax' | 'fees' | 'retained' | 'none'
+ *     calc:   { type: 'data', source: 'income'|'vat'|'expenses', field: 'amount'|'deductible'|'nondeductible', categories: [], exclude: false }
+ *             { type: 'fixed', amount, per: 'year'|'month' }
+ *             { type: 'percent', rate, base, minBase, maxBase, cap }
+ *             { type: 'scale', base, brackets: [[upTo|null, value]], mode: 'progressive'|'band', allowance, stackOn, surcharge, cap }
+ *             { type: 'formula', expr }
+ * Every number in a calc may be a number or a formula string (see `compile`).
+ * A line's key holds its amount (always positive for add/subtract) and can be used in formulas,
+ * also by lines above it: the scenario is evaluated repeatedly until the values settle,
+ * which handles circular rules such as social contributions computed on income after themselves.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -13,291 +23,279 @@
   'use strict';
 
   // ---------- helpers ----------
+  const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
+  /** Progressive tax on x: brackets [[upTo|null, ratePct], ...]. */
   const progressive = (x, brackets) => {
     let prev = 0, t = 0;
-    for (const [lim, rate] of brackets) {
-      const top = lim == null ? Infinity : lim;
-      if (x > prev) t += (Math.min(x, top) - prev) * rate / 100;
+    for (const [lim, rate] of brackets || []) {
+      const top = lim == null || lim === '' ? Infinity : +lim;
+      if (x > prev) t += (Math.min(x, top) - prev) * (+rate || 0) / 100;
       prev = top;
     }
     return t;
   };
-  const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
-  const solve = (fn, start) => { let x = start; for (let i = 0; i < 300; i++) x = fn(x); return x; };
-  const L = (label, amount, extra) => Object.assign({ label, amount }, extra || {});
-  const T = (label, amount) => ({ label, amount, kind: 'total' });
-  const G = (label) => ({ label, kind: 'group' });
-
-  /** Aggregate the user's invoices and expenses for one year. */
-  function aggregate(inputs) {
-    const inv = inputs.invoices || [];
-    const exp = inputs.expenses || [];
-    const income = sum(inv, i => +i.amount || 0);
-    const vat = sum(inv, i => (+i.amount || 0) * (+i.vat || 0) / 100);
-    const e = exp.map(x => ({
-      amount: +x.amount || 0,
-      deductible: (+x.amount || 0) * (x.deductiblePct == null ? 100 : +x.deductiblePct) / 100,
-      category: x.category === 'direct' ? 'direct' : 'structural',
-      smart: x.smartReimbursed !== false
-    }));
-    const by = (f) => ({ spent: sum(e.filter(f), x => x.amount), deductible: sum(e.filter(f), x => x.deductible) });
-    return {
-      income, vat,
-      spent: sum(e, x => x.amount),
-      deductible: sum(e, x => x.deductible),
-      structural: by(x => x.category === 'structural'),
-      direct: by(x => x.category === 'direct'),
-      smartReimbursable: sum(e.filter(x => x.smart), x => x.amount),
-      smartNotReimbursed: sum(e.filter(x => !x.smart), x => x.amount)
-    };
-  }
-
-  // ---------- Belgium ----------
-  /** Belgian personal income tax on `base`, given other taxable income already taxed. */
-  function beIncomeTax(base, p, s) {
-    const exempt = p.exempt + (s.extraExempt || 0);
-    const f = b => Math.max(progressive(b, p.brackets) - progressive(exempt, p.brackets), 0);
-    const other = s.otherIncome || 0;
-    return (f(base + other) - f(other)) * (1 + (s.communal ?? 7) / 100);
-  }
-  /** Belgian self-employed social contributions on net professional income R. */
-  function beSocial(R, p) {
-    const b = Math.max(R, p.socMinBase);
-    const c = p.socRate1 / 100 * Math.min(b, p.socLimit1) + p.socRate2 / 100 * Math.max(0, Math.min(b, p.socLimit2) - p.socLimit1);
-    return c * (1 + p.socFundFee / 100);
-  }
-
-  function be_smart(p, a, s) {
-    const fee = a.income * p.smartFee / 100;
-    const B = a.income - fee - a.smartReimbursable;
-    const emp = B * p.employerPct / 100, hol = B * p.holidayPct / 100, ins = B * p.insurancePct / 100, cme = B * p.employmentPct / 100;
-    const gross = B - emp - hol - ins - cme, brut = gross + hol, onss = brut * p.employeeSocPct / 100, imp = brut - onss;
-    const tax = beIncomeTax(imp - Math.min(imp * p.flatExpPct / 100, p.flatExpCap), p, s);
-    const net = imp - tax - a.smartNotReimbursed;
-    return {
-      net, buckets: { soc: emp + onss, tax, fees: fee + ins + cme, exp: a.spent, retained: 0 },
-      lines: [
-        T('Invoiced (excl. VAT)', a.income),
-        G('Smart'), L('Smart fee (' + p.smartFee + ' %)', -fee, { src: ['smart'] }),
-        G('Expenses reimbursed by Smart'), L('Reimbursable expenses (direct and structural)', -a.smartReimbursable, { src: ['smart'] }),
-        T('Salary budget', B),
-        G('Employer costs'),
-        L('Employer social contributions', -emp, { src: ['smart'] }), L('Holiday pay reserve', -hol, { src: ['smart'] }),
-        L('Insurance', -ins, { src: ['smart'] }), L('Employment contribution', -cme, { src: ['smart'] }),
-        T('Gross salary', gross),
-        G('Your pay'), L('Holiday pay, paid in advance', hol, { src: ['smart'] }), L('Employee social contributions', -onss, { src: ['smart'] }),
-        T('Taxable', imp),
-        L('Income tax, final estimate', -tax, { src: ['be_rates', 'be_prof'], basis: 'Art. 51 and 130–131 CIR 92' }),
-        G('Expenses Smart does not reimburse'), L('Paid from your net, no tax saving', -a.smartNotReimbursed),
-        T('You keep', net)
-      ],
-      notes: ['Monthly pay with ' + p.withholding + ' % withheld: ' + Math.round(imp * (1 - p.withholding / 100) / (s.months || 12)) + ' €']
-    };
-  }
-
-  function be_selfemployed(p, a, s) {
-    const flatLib = R => Math.min(progressive(R, p.flatBrackets), p.flatCap);
-    const R = solve(R => a.income - p.accountant - (p.useFlatRate ? flatLib(R) : a.deductible) - beSocial(R, p), a.income);
-    const soc = beSocial(R, p), tax = beIncomeTax(R, p, s);
-    const net = a.income - p.accountant - a.spent - soc - tax;
-    const expSrc = { src: ['be_prof'], basis: p.useFlatRate ? 'Flat-rate deduction used instead (art. 51 CIR 92)' : 'Real expenses, art. 49 CIR 92' };
-    return {
-      net, buckets: { soc, tax, fees: p.accountant, exp: a.spent, retained: 0 },
-      lines: [
-        T('Invoiced (excl. VAT)', a.income),
-        G('Direct expenses'), L('Project costs', -a.direct.spent, expSrc),
-        G('Structural expenses'), L('Fixed costs', -a.structural.spent, expSrc), L('Accountant', -p.accountant),
-        G('Social security'), L('Social contributions incl. ' + p.socFundFee + ' % fund fee', -soc, { src: ['be_inasti'], basis: 'Royal Decree no. 38 of 1967, art. 12' }),
-        T('Taxable income', R),
-        G('Tax'), L('Income tax', -tax, { src: ['be_rates'], basis: 'Art. 130–131 CIR 92' }),
-        T('You keep', net)
-      ],
-      notes: []
-    };
-  }
-
-  function be_company(p, a, s) {
-    const G_ = p.directorPay, year = s.companyYear || 3;
-    const profit = a.income - a.spent - p.accountant - p.companyContribution - G_;
-    const starter = year <= p.minPayExemptYears;
-    const low = starter || G_ >= Math.min(p.minDirectorPay, profit);
-    const isoc = profit <= 0 ? 0 : (low ? Math.min(profit, p.reducedBand) * p.reducedRate / 100 + Math.max(0, profit - p.reducedBand) * p.standardRate / 100 : profit * p.standardRate / 100);
-    const after = Math.max(profit - isoc, 0), paid = after * p.payoutPct / 100, retained = after - paid;
-    const divRate = year >= 3 ? p.divReduced : p.divStandard;
-    const divTax = paid * divRate / 100, divNet = paid - divTax;
-    const R = solve(R => G_ - beSocial(R, p), G_);
-    const soc = beSocial(R, p), tax = beIncomeTax(R - Math.min(R * p.dirFlatPct / 100, p.dirFlatCap), p, s);
-    const net = G_ - soc - tax + divNet;
-    return {
-      net, buckets: { soc, tax: tax + isoc + divTax, fees: p.accountant + p.companyContribution, exp: a.spent, retained },
-      lines: [
-        T('Invoiced (excl. VAT)', a.income),
-        G('Expenses, paid by the company'), L('Direct', -a.direct.spent, { src: ['be_prof'], basis: 'Art. 49 CIR 92' }), L('Structural', -a.structural.spent, { src: ['be_prof'], basis: 'Art. 49 CIR 92' }),
-        L('Accountant', -p.accountant), L('Company social contribution', -p.companyContribution, { src: ['be_cc'] }),
-        G('Your pay'), L('Director pay', -G_, { src: ['be_reform'], basis: 'Minimum for the reduced rate: art. 215 CIR 92' }),
-        T('Company profit', profit),
-        L('Corporate tax (' + (low ? p.reducedRate + ' % on first ' + p.reducedBand + ' €' : p.standardRate + ' %') + ')', -isoc, { src: ['be_corp', 'be_p215'], basis: 'Art. 215 CIR 92' + (starter ? ' · starter exemption from minimum pay' : '') }),
-        T('Profit after tax', after),
-        L('Kept in the company (' + (100 - p.payoutPct) + ' %)', -retained),
-        L('Dividend withholding (' + divRate + ' %, year ' + year + ')', -divTax, { src: ['be_prog'], basis: 'Art. 269 CIR 92' }),
-        G('What reaches you'), L('Director pay', G_), L('Your social contributions', -soc, { src: ['be_inasti'] }),
-        L('Your income tax', -tax, { src: ['be_rates', 'be_dir'], basis: 'Art. 51 and 130–131 CIR 92' }), L('Dividend received', divNet),
-        T('You keep', net)
-      ],
-      notes: retained > 0 ? ['Kept in the company: ' + Math.round(retained) + ' € (not in "You keep")'] : []
-    };
-  }
-
-  // ---------- Spain ----------
-  function esIncomeTax(base, p, s) {
-    const minimum = p.personalMinimum + esDescendants(s.descendants || 0, p);
-    const scale = b => progressive(b, p.stateBrackets) + progressive(b, p.regionalBrackets);
-    const f = b => Math.max(scale(b) - scale(minimum), 0);
-    const other = s.otherIncome || 0;
-    return f(base + other) - f(other);
-  }
-  function esDescendants(n, p) { let m = 0; for (let i = 0; i < n; i++) m += p.descendantMinimum[Math.min(i, p.descendantMinimum.length - 1)]; return m; }
-  function esCuota(monthlyNet, p) {
-    for (const [lim, base] of p.cuotaTable) if (lim == null || monthlyNet <= lim) return base * p.cuotaRate / 100 * 12;
+  /** Value of the first band whose upper limit is >= x (the last band if none). */
+  const band = (x, brackets) => {
+    for (const [lim, value] of brackets || []) if (lim == null || lim === '' || x <= +lim) return +value || 0;
     return 0;
-  }
+  };
 
-  function es_autonomo(p, a, s) {
-    const pre = a.income - a.deductible - p.gestoria;
-    const cuota = s.esStarter ? p.flatFeeMonthly * 12 : esCuota(Math.max(pre, 0) * (1 - p.ssGenericPct / 100) / 12, p);
-    const rn = pre - cuota;
-    const gdj = Math.min(Math.max(rn, 0) * p.difficultPct / 100, p.difficultCap);
-    const base = Math.max(rn - gdj, 0);
-    const tax = esIncomeTax(base, p, s);
-    const net = a.income - a.spent - p.gestoria - cuota - tax;
-    return {
-      net, buckets: { soc: cuota, tax, fees: p.gestoria, exp: a.spent, retained: 0 },
-      lines: [
-        T('Invoiced (excl. IVA)', a.income),
-        G('Direct expenses'), L('Project costs', -a.direct.spent, { src: ['es_eds'], basis: 'Deductible if linked to the activity' }),
-        G('Structural expenses'), L('Fixed costs', -a.structural.spent, { src: ['es_eds'] }), L('Gestoría (accountant)', -p.gestoria),
-        G('Social security (RETA)'),
-        L(s.esStarter ? 'Cuota: tarifa plana' : 'Cuota by income band (' + p.cuotaRate + ' %)', -cuota, { src: ['es_ss', 'es_orden', 'es_cuota'], basis: 'Real Decreto-ley 13/2022 · Orden PJC/297/2026' }),
-        T('Net yield (rendimiento neto)', rn),
-        L('Hard-to-justify expenses (' + p.difficultPct + ' %, max. ' + p.difficultCap + ' €)', -gdj, { src: ['es_eds'], basis: 'Art. 30 RIRPF' }),
-        T('Taxable base', base),
-        G('Tax'), L('IRPF, state + regional scale', -tax, { src: ['es_irpf', 'es_auton'], basis: 'Art. 63 and 74 Ley 35/2006' }),
-        T('You keep', net)
-      ],
-      notes: ['Your region sets half of the IRPF scale: edit "Regional scale" to match it.']
-    };
-  }
-
-  function es_sl(p, a, s) {
-    const G_ = p.directorPay, year = s.companyYear || 3;
-    const cuota = p.adminCuotaBase * p.cuotaRate / 100 * 12;
-    const profit = a.income - a.spent - p.gestoria - G_ - (p.companyPaysCuota ? cuota : 0);
-    const isRate = year <= p.newCompanyYears;
-    const is = profit <= 0 ? 0 : (isRate ? profit * p.newCompanyRate / 100 : progressive(profit, p.isBrackets));
-    const after = Math.max(profit - is, 0), paid = after * p.payoutPct / 100, retained = after - paid;
-    const divTax = progressive(paid, p.savingsBrackets), divNet = paid - divTax;
-    // If the company pays the cuota it counts as salary in kind and is then deductible, so it cancels out.
-    const work = Math.max(G_ - (p.companyPaysCuota ? 0 : cuota) - p.workExpenses, 0);
-    const tax = esIncomeTax(work, p, s);
-    const net = G_ - tax - (p.companyPaysCuota ? 0 : cuota) + divNet;
-    return {
-      net, buckets: { soc: cuota, tax: tax + is + divTax, fees: p.gestoria, exp: a.spent, retained },
-      lines: [
-        T('Invoiced (excl. IVA)', a.income),
-        G('Expenses, paid by the company'), L('Direct', -a.direct.spent), L('Structural', -a.structural.spent), L('Gestoría (accountant)', -p.gestoria),
-        G('Your pay'), L('Administrator salary', -G_),
-        p.companyPaysCuota ? L('Your RETA cuota, paid by the company', -cuota, { src: ['es_cuota'] }) : null,
-        T('Company profit', profit),
-        L('Corporate tax (' + (isRate ? p.newCompanyRate + ' % new company' : 'micro-company scale') + ')', -is, { src: ['es_is', 'es_is2'], basis: 'Art. 29 Ley 27/2014 (LIS)' }),
-        T('Profit after tax', after),
-        L('Kept in the company (' + (100 - p.payoutPct) + ' %)', -retained),
-        L('Tax on dividends (savings scale)', -divTax, { src: ['es_savings'], basis: 'Art. 66 and 76 Ley 35/2006' }),
-        G('What reaches you'), L('Administrator salary', G_),
-        p.companyPaysCuota ? null : L('Your RETA cuota (societario)', -cuota, { src: ['es_cuota'] }),
-        L('IRPF on salary', -tax, { src: ['es_irpf'], basis: 'Art. 63 and 74 Ley 35/2006' }), L('Dividend received', divNet),
-        T('You keep', net)
-      ].filter(Boolean),
-      notes: retained > 0 ? ['Kept in the company: ' + Math.round(retained) + ' € (not in "You keep")'] : []
-    };
-  }
-
-  // ---------- Generic (any country) ----------
-  function generic(p, a, s) {
-    const flat = x => Math.min(x * p.flatDeductPct / 100, p.flatDeductCap);
-    const pre = a.income - a.deductible - p.accountant;
-    const socOf = R => Math.min(Math.max(R, p.socMinBase), p.socMaxBase) * p.socRate / 100 + p.socFixed;
-    const R = p.socDeductible ? solve(R => pre - socOf(R), pre) : pre;
-    const soc = socOf(R);
-    const base = Math.max(R - flat(R) - p.allowance - (s.extraExempt || 0), 0);
-    const other = s.otherIncome || 0;
-    const tax = (progressive(base + other, p.brackets) - progressive(other, p.brackets)) * (1 + p.surchargePct / 100);
-    const net = a.income - a.spent - p.accountant - soc - tax;
-    return {
-      net, buckets: { soc, tax, fees: p.accountant, exp: a.spent, retained: 0 },
-      lines: [
-        T('Invoiced (excl. VAT)', a.income),
-        G('Expenses'), L('Direct', -a.direct.spent), L('Structural', -a.structural.spent), L('Accountant', -p.accountant),
-        G('Social security'), L('Social contributions (' + p.socRate + ' %)', -soc),
-        T('Taxable base', base),
-        G('Tax'), L('Income tax', -tax),
-        T('You keep', net)
-      ],
-      notes: ['Generic model: set the rates of your country in the template editor.']
-    };
-  }
-
-  const MODELS = { be_smart, be_selfemployed, be_company, es_autonomo, es_sl, generic };
-
-  // ---------- ETF investing: personal vs company ----------
-  /**
-   * Compares investing the same yearly company profit (after corporate tax) in ETFs
-   *  - personally: the profit is paid out as a dividend first, then invested;
-   *  - through the company: the company invests it, and pays it out at the end.
-   * cfg: { country:'BE'|'ES', years, perYear, returnPct, divYieldPct, terPct, brokerFeeYear,
-   *        tobPct, personalDivTaxPct, gainsTaxPct, gainsExemption, corpRatePct, extractRatePct, savingsBrackets }
+  // ---------- formulas ----------
+  /*
+   * A small, safe expression language (no eval):
+   *   numbers (1500, 6.5; a plain number may also be written 6,5), names (line and value keys, income, expenses, total, ...),
+   *   + - * / ( ), comparisons < <= > >= == != (true = 1, false = 0),
+   *   min(a, b, ...), max(...), round(x), abs(x), if(cond, then, else), and(...), or(...), not(x).
    */
-  function investProjection(cfg) {
-    const es = cfg.country === 'ES';
-    const tob = es ? 0 : cfg.tobPct / 100;
-    const r = cfg.returnPct / 100, ter = cfg.terPct / 100, dy = cfg.divYieldPct / 100;
-    const extract = amt => es ? progressive(amt, cfg.savingsBrackets) : amt * cfg.extractRatePct / 100;
-    const sim = (company) => {
-      let value = 0, basis = 0, taxes = 0, costs = 0, contributed = 0;
-      const series = [];
-      for (let y = 1; y <= cfg.years; y++) {
-        let c = cfg.perYear;
-        if (!company) { const t = extract(c); taxes += t; c -= t; }        // dividend taxed before you can invest it
-        contributed += c;
-        const buyTob = c * tob; costs += buyTob; value += c - buyTob; basis += c - buyTob;
-        const div = value * dy;
-        const divTax = company ? div * cfg.corpRatePct / 100 : (es ? progressive(div, cfg.savingsBrackets) : div * cfg.personalDivTaxPct / 100);
-        taxes += divTax;
-        value = value * (1 + r - ter - dy) + div - divTax; basis += div - divTax;
-        costs += value * ter + cfg.brokerFeeYear; value -= cfg.brokerFeeYear;
-        series.push(Math.max(value, 0));
+  const FUNCS = {
+    min: (...a) => Math.min(...a), max: (...a) => Math.max(...a), round: x => Math.round(x), abs: x => Math.abs(x),
+    and: (...a) => (a.every(Boolean) ? 1 : 0), or: (...a) => (a.some(Boolean) ? 1 : 0), not: x => (x ? 0 : 1)
+  };
+  class FormulaError extends Error {}
+  const cache = new Map();
+
+  function tokenize(src) {
+    const out = [], re = /\s*(?:(\d+(?:\.\d+)?)|([A-Za-z_][A-Za-z0-9_]*)|(<=|>=|==|!=|[-+*/(),<>]))/y;
+    let i = 0;
+    while (i < src.length) {
+      if (/^\s*$/.test(src.slice(i))) break;
+      re.lastIndex = i;
+      const m = re.exec(src);
+      if (!m) throw new FormulaError('Unexpected "' + src.slice(i).trim()[0] + '"');
+      if (m[1] != null) out.push({ t: 'num', v: parseFloat(m[1]) });
+      else if (m[2] != null) out.push({ t: 'name', v: m[2] });
+      else out.push({ t: 'op', v: m[3] });
+      i = re.lastIndex;
+    }
+    return out;
+  }
+  /** Parse a formula into a function (vars => number). Cached by source text. */
+  function compile(src) {
+    src = String(src);
+    if (cache.has(src)) return cache.get(src);
+    const tk = tokenize(src);
+    let p = 0;
+    const peek = v => tk[p] && tk[p].t === 'op' && tk[p].v === v;
+    const expect = v => { if (!peek(v)) throw new FormulaError('Expected "' + v + '"'); p++; };
+    function cmp() {
+      let a = add();
+      while (tk[p] && tk[p].t === 'op' && ['<', '<=', '>', '>=', '==', '!='].includes(tk[p].v)) {
+        const op = tk[p++].v, l = a, r = add();
+        a = v => { const x = l(v), y = r(v); return (op === '<' ? x < y : op === '<=' ? x <= y : op === '>' ? x > y : op === '>=' ? x >= y : op === '==' ? Math.abs(x - y) < 1e-9 : Math.abs(x - y) >= 1e-9) ? 1 : 0; };
       }
-      const sellTob = value * tob; costs += sellTob;
-      const sale = value - sellTob, gain = sale - basis;
-      let gainTax;
-      if (company) gainTax = Math.max(gain, 0) * cfg.corpRatePct / 100;
-      else gainTax = es ? progressive(Math.max(gain, 0), cfg.savingsBrackets) : Math.max(gain - cfg.gainsExemption, 0) * cfg.gainsTaxPct / 100;
-      let final = sale - gainTax, extractTax = 0;
-      if (company) { extractTax = extract(final); final -= extractTax; }
-      taxes += gainTax + extractTax;
-      return { series, valueBeforeSale: value, gain, gainTax, extractTax, taxes, costs, contributed, final };
+      return a;
+    }
+    function add() {
+      let a = mul();
+      while (peek('+') || peek('-')) { const op = tk[p++].v, l = a, r = mul(); a = op === '+' ? v => l(v) + r(v) : v => l(v) - r(v); }
+      return a;
+    }
+    function mul() {
+      let a = unary();
+      while (peek('*') || peek('/')) { const op = tk[p++].v, l = a, r = unary(); a = op === '*' ? v => l(v) * r(v) : v => { const d = r(v); return d === 0 ? 0 : l(v) / d; }; }
+      return a;
+    }
+    function unary() {
+      if (peek('-')) { p++; const a = unary(); return v => -a(v); }
+      if (peek('+')) { p++; return unary(); }
+      return primary();
+    }
+    function primary() {
+      const t = tk[p];
+      if (!t) throw new FormulaError('Formula ends too early');
+      if (t.t === 'num') { p++; return () => t.v; }
+      if (peek('(')) { p++; const a = cmp(); expect(')'); return a; }
+      if (t.t === 'name') {
+        p++;
+        if (peek('(')) {
+          const name = t.v.toLowerCase();
+          if (name === 'if') {
+            p++; const c = cmp(); expect(','); const a = cmp(); expect(','); const b = cmp(); expect(')');
+            return v => (c(v) ? a(v) : b(v));
+          }
+          const f = FUNCS[name];
+          if (!f) throw new FormulaError('Unknown function "' + t.v + '"');
+          p++; const args = [];
+          if (!peek(')')) { args.push(cmp()); while (peek(',')) { p++; args.push(cmp()); } }
+          expect(')');
+          return v => f(...args.map(a => a(v)));
+        }
+        const name = t.v;
+        return v => { if (!(name in v)) throw new FormulaError('Unknown name "' + name + '"'); return v[name]; };
+      }
+      throw new FormulaError('Unexpected "' + t.v + '"');
+    }
+    if (!tk.length) throw new FormulaError('Empty formula');
+    const fn = cmp();
+    if (p < tk.length) throw new FormulaError('Unexpected "' + tk[p].v + '"');
+    cache.set(src, fn);
+    return fn;
+  }
+  /** Names a formula uses (for the editor's help and validation). */
+  function namesIn(src) {
+    try { return [...new Set(tokenize(String(src)).filter((t, i, a) => t.t === 'name' && !(a[i + 1] && a[i + 1].v === '(')).map(t => t.v))]; } catch (e) { return []; }
+  }
+  /** A number or a formula; empty means `fallback`. */
+  function num(x, vars, fallback) {
+    if (x == null || x === '') return fallback;
+    if (typeof x === 'number') return x;
+    const s = String(x).trim();
+    if (/^-?\d+(?:[.,]\d+)?$/.test(s)) return parseFloat(s.replace(',', '.'));
+    const r = compile(s)(vars);
+    return Number.isFinite(r) ? r : 0;
+  }
+
+  // ---------- bookkeeping ----------
+  /**
+   * Totals for one year from dated entries.
+   * books = { income: [{date, amount, vat, paid}], expenses: [{date, amount, vat, category, deductiblePct}] }
+   * opts  = { year, project: false, today: 'YYYY-MM-DD' } project scales the entries so far to a full year.
+   */
+  function aggregate(books, opts) {
+    opts = opts || {};
+    const inYear = e => !opts.year || String(e.date || '').slice(0, 4) === String(opts.year);
+    const inc = (books.income || []).filter(inYear), exp = (books.expenses || []).filter(inYear);
+    let factor = 1;
+    if (opts.project && opts.today && String(opts.today).slice(0, 4) === String(opts.year)) {
+      const d = new Date(opts.today + 'T12:00:00Z'), start = Date.UTC(+opts.year, 0, 1), end = Date.UTC(+opts.year + 1, 0, 1);
+      const elapsed = Math.max((d - start) / (end - start), 1 / 12);
+      factor = 1 / elapsed;
+    }
+    const month = e => Math.min(Math.max(parseInt(String(e.date).slice(5, 7), 10) || 1, 1), 12);
+    const quarter = e => Math.ceil(month(e) / 3);
+    const vatOf = e => (+e.amount || 0) * (+e.vat || 0) / 100;
+    const ded = e => (+e.amount || 0) * (e.deductiblePct == null || e.deductiblePct === '' ? 100 : +e.deductiblePct) / 100;
+    const byCategory = {};
+    for (const e of exp) {
+      const c = e.category || 'Other';
+      byCategory[c] = byCategory[c] || { amount: 0, deductible: 0 };
+      byCategory[c].amount += (+e.amount || 0) * factor; byCategory[c].deductible += ded(e) * factor;
+    }
+    const months = Array.from({ length: 12 }, (_, i) => ({
+      income: sum(inc.filter(e => month(e) === i + 1), e => +e.amount || 0),
+      expenses: sum(exp.filter(e => month(e) === i + 1), e => +e.amount || 0)
+    }));
+    const quarters = [1, 2, 3, 4].map(q => {
+      const collected = sum(inc.filter(e => quarter(e) === q), vatOf);
+      const deductible = sum(exp.filter(e => quarter(e) === q), e => vatOf(e) * (e.deductiblePct == null || e.deductiblePct === '' ? 100 : +e.deductiblePct) / 100);
+      return { collected, deductible, due: collected - deductible };
+    });
+    return {
+      factor,
+      income: sum(inc, e => +e.amount || 0) * factor,
+      vat: sum(inc, vatOf) * factor,
+      unpaid: sum(inc.filter(e => !e.paid), e => (+e.amount || 0) + vatOf(e)),
+      unpaidCount: inc.filter(e => !e.paid).length,
+      expenses: sum(exp, e => +e.amount || 0) * factor,
+      deductible: sum(exp, ded) * factor,
+      byCategory, months, quarters,
+      count: { income: inc.length, expenses: exp.length }
     };
-    return { personal: sim(false), company: sim(true), paidIn: cfg.perYear * cfg.years };
   }
 
-  /** Run one template on the inputs. */
-  function run(template, inputs, situation) {
-    const model = MODELS[template.model];
-    if (!model) throw new Error('Unknown model: ' + template.model);
-    const a = aggregate(inputs);
-    const r = model(template.params, a, situation || {});
-    r.income = a.income; r.vat = a.vat; r.spent = a.spent;
-    return r;
+  // ---------- scenarios ----------
+  const BUCKETS = ['expenses', 'social', 'tax', 'fees', 'retained'];
+
+  function dataValue(c, a) {
+    if (c.source === 'income') return a.income;
+    if (c.source === 'vat') return a.vat;
+    const cats = c.categories || [];
+    const keys = Object.keys(a.byCategory).filter(k => !cats.length || (c.exclude ? !cats.includes(k) : cats.includes(k)));
+    const field = c.field || 'amount';
+    return sum(keys, k => field === 'deductible' ? a.byCategory[k].deductible : field === 'nondeductible' ? a.byCategory[k].amount - a.byCategory[k].deductible : a.byCategory[k].amount);
   }
 
-  return { run, aggregate, progressive, beIncomeTax, beSocial, esIncomeTax, esCuota, investProjection, MODELS };
+  function lineValue(line, vars, a) {
+    const c = line.calc || { type: 'fixed', amount: 0 };
+    const n = (x, f) => num(x, vars, f);
+    switch (c.type) {
+      case 'data': return dataValue(c, a);
+      case 'fixed': return n(c.amount, 0) * (c.per === 'month' ? 12 : 1);
+      case 'percent': {
+        let base = n(c.base, vars.total);
+        if (c.minBase != null && c.minBase !== '') base = Math.max(base, n(c.minBase));
+        if (c.maxBase != null && c.maxBase !== '') base = Math.min(base, n(c.maxBase));
+        let v = base * n(c.rate, 0) / 100;
+        if (c.cap != null && c.cap !== '') v = Math.min(v, n(c.cap));
+        return v;
+      }
+      case 'scale': {
+        const base = n(c.base, vars.total);
+        let v;
+        if (c.mode === 'band') v = band(base, c.brackets);
+        else {
+          const allowance = n(c.allowance, 0), other = n(c.stackOn, 0);
+          const f = x => Math.max(progressive(x, c.brackets) - progressive(allowance, c.brackets), 0);
+          v = f(base + other) - f(other);
+        }
+        v *= 1 + n(c.surcharge, 0) / 100;
+        if (c.cap != null && c.cap !== '') v = Math.min(v, n(c.cap));
+        return v;
+      }
+      case 'formula': return n(c.expr, 0);
+      default: throw new FormulaError('Unknown line type "' + c.type + '"');
+    }
+  }
+
+  /** Check keys: unique, valid names, not reserved. Returns a list of messages. */
+  const RESERVED = ['total', 'income', 'vat', 'expenses', 'expenses_deductible', 'expenses_nondeductible', 'months'];
+  function validate(scenario) {
+    const errs = [], seen = new Set();
+    for (const x of [...(scenario.values || []), ...(scenario.lines || [])]) {
+      if (!x.key) continue;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(x.key)) errs.push('"' + x.key + '" is not a valid name: use letters, digits and _ only');
+      else if (RESERVED.includes(x.key) || FUNCS[x.key.toLowerCase()] || x.key.toLowerCase() === 'if') errs.push('"' + x.key + '" is a reserved name');
+      else if (seen.has(x.key)) errs.push('"' + x.key + '" is used twice');
+      seen.add(x.key);
+    }
+    return errs;
+  }
+
+  /**
+   * Evaluate a scenario on aggregated books (from `aggregate`).
+   * Returns { net, income, buckets, lines: [{..line, amount, value, error}], errors, converged }.
+   */
+  function run(scenario, a) {
+    const values = {};
+    for (const v of scenario.values || []) if (v.key) values[v.key] = +v.value || 0;
+    const base = Object.assign({
+      income: a.income, vat: a.vat, expenses: a.expenses, expenses_deductible: a.deductible,
+      expenses_nondeductible: a.expenses - a.deductible, months: 12
+    }, values);
+    const lines = scenario.lines || [];
+    let prev = {}, out = [], converged = false, total = 0;
+    for (let pass = 0; pass < 200; pass++) {
+      const cur = {};
+      for (const l of lines) if (l.key) cur[l.key] = prev[l.key] || 0;
+      total = 0; out = [];
+      for (const l of lines) {
+        const vars = Object.assign({}, base, cur, { total });
+        let value = 0, error = null;
+        try {
+          value = l.effect === 'subtotal' ? total : lineValue(l, vars, a);
+          if (!Number.isFinite(value)) value = 0;
+        } catch (e) { error = e.message; value = 0; }
+        if (l.effect === 'add') total += value;
+        else if (l.effect === 'subtract') total -= value;
+        if (l.key) cur[l.key] = value;
+        out.push(Object.assign({}, l, { value, amount: l.effect === 'subtract' ? -value : value, error }));
+      }
+      const diff = Math.max(0, ...Object.keys(cur).map(k => Math.abs(cur[k] - (prev[k] || 0))));
+      prev = cur;
+      if (pass > 0 && diff < 1e-6) { converged = true; break; }
+      if (!Object.keys(cur).length) { converged = true; break; }
+    }
+    const buckets = Object.fromEntries(BUCKETS.map(b => [b, 0]));
+    let income = 0;
+    for (const l of out) {
+      if (l.effect !== 'add' && l.effect !== 'subtract') continue;
+      if (l.bucket === 'income') income += l.effect === 'add' ? l.value : -l.value;
+      else if (l.bucket in buckets) buckets[l.bucket] += l.effect === 'subtract' ? l.value : -l.value;
+    }
+    const errors = validate(scenario).concat(out.filter(l => l.error).map(l => (l.label || l.key) + ': ' + l.error));
+    if (!converged) errors.push('The lines refer to each other in a loop that does not settle. Check the formulas.');
+    return { net: total, income, buckets, lines: out, errors, converged };
+  }
+
+  return { run, aggregate, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });
