@@ -15,10 +15,11 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 | `scripts/set-password.js` | `npm run set-password -- "…"` regenerates `auth-config.js`. |
 | `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection) and `run()` (evaluates a scenario). No DOM. |
 | `js/presets.js` | Ready-made scenarios as line items, and `SOURCES` (citations). |
+| `js/calendar.js` | Tax calendar: due-date rules per country and status (`KINDS`), working-day shifts, per-year `OVERRIDES` when a government moves a deadline, amounts from a scenario, `.ics` export. Pure. |
 | `js/store.js` | State shape, demo data, migration from the v1 state, `repair()` on load. Pure. |
 | `js/ui.js` | Shared helpers: escaping, number formats, the dialog form, downloads, CSV. |
 | `js/app.js` | State loading and saving, the hash router, the scenario select, the breakdown table, the split bar. |
-| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
+| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
 | `css/style.css` | All styles: one design system, light and dark via `light-dark()`. |
 | `tests/*.test.js` | `node:test` suites. |
 
@@ -37,7 +38,9 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 ## Rules
 
 - **No build step, no dependencies.** Plain ES2020+ JavaScript loaded with `<script>` tags. Do not add a bundler, framework or npm packages unless asked.
-- **Engine, presets and store stay pure** and run in Node (`module.exports`) and in the browser (globals `Engine`, `Presets`, `Store`).
+- **Engine, presets, store and calendar stay pure** and run in Node (`module.exports`) and in the browser (globals `Engine`, `Presets`, `Store`, `Calendar`).
+- **Money is in euros.** An entry in another currency keeps `currency`, `amountCur` and `fx` (euros per unit), and `amount` is always the euro figure; hourly invoices keep `hours` and `hourlyRate`. `Store.finishEntry` derives `amount`. Income carries `vatRule` (`Engine.VAT_RULES`).
+- **Deadlines change every year.** When a government moves one, add it to `OVERRIDES` in `js/calendar.js` with its source, and pin it in `tests/calendar.test.js`.
 - **No `eval`.** Formulas go through `Engine.compile`.
 - **Presets must keep their tests passing.** When you change a rate, update its source in `SOURCES` and the test that pins it. Mark a source `k: 'official'` only for government or parliament sources; `provider` is the organisation's own documents (e.g. Smart's guide).
 - **Bump the asset version on every change to `js/` or `css/`.** `index.html` loads each file with `?v=<version>`, so browsers never mix a new page with old cached files (GitHub Pages caches for 10 minutes). Change `version` in `package.json` and every `?v=` in `index.html` together; `tests/assets.test.js` checks it. A new script file must also be added to the list in `Auth.gate(...)`.

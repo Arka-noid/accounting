@@ -1,0 +1,128 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const Calendar = require('../js/calendar.js');
+const Engine = require('../js/engine.js');
+const Store = require('../js/store.js');
+
+const TODAY = '2026-12-10';
+function setup(id, vat = true) {
+  const S = Store.fresh(TODAY), scn = S.scenarios.find(s => s.id === id);
+  const res = y => {
+    const has = S.income.some(e => e.date.startsWith(String(y)));
+    const use = has ? y : 2026, a = Engine.aggregate(S, { year: use, project: false, today: TODAY });
+    return { a, r: Engine.run(scn, a), income: S.income.filter(e => e.date.startsWith(String(use))), proxy: use !== y };
+  };
+  return { S, scn, r: res(2026), list: Calendar.events({ kind: Calendar.kindOf(scn), year: 2026, scn, vat, res }) };
+}
+const find = (list, re) => list.find(e => re.test(e.title));
+const line = (r, k) => r.r.lines.find(l => l.key === k).value;
+
+test('working days: weekends and national holidays move a deadline', () => {
+  assert.strictEqual(Calendar.easter(2026), '2026-04-05');
+  assert.strictEqual(Calendar.workday('BE', '2026-10-10'), '2026-10-12');   // Saturday
+  assert.strictEqual(Calendar.workday('BE', '2026-07-21'), '2026-07-22');   // national day
+  assert.strictEqual(Calendar.workday('IT', '2026-10-31'), '2026-11-02');   // Saturday, then All Saints on Sunday
+  assert.strictEqual(Calendar.workday('ES', '2026-04-20'), '2026-04-20');
+});
+
+test('every ready-made scenario with a country has a calendar', () => {
+  const S = Store.fresh(TODAY);
+  for (const s of S.scenarios) if (s.group !== 'Other') assert.ok(Calendar.kindOf(s), s.id);
+  assert.strictEqual(Calendar.kindOf(S.scenarios.find(s => s.id === 'generic')), null);
+  assert.strictEqual(Calendar.kindOf({ calendar: 'it-forf' }), 'it-forf');
+});
+
+test('Belgium, self-employed: 2026 advance payments, VAT on the 25th, social contributions per quarter', () => {
+  const { list, r } = setup('be-self');
+  const va = list.filter(e => /Advance tax payment/.test(e.title)).map(e => e.date);
+  assert.deepStrictEqual(va, ['2026-04-10', '2026-07-10', '2026-10-12', '2026-12-21']);
+  assert.ok(list.filter(e => /Advance/.test(e.title)).every(e => e.optional), 'optional for the self-employed from income 2026');
+  assert.ok(Math.abs(find(list, /Advance tax payment 1/).amount - line(r, 'income_tax') / 4) < 0.01);
+  assert.strictEqual(find(list, /VAT return and payment, Q1 2026/).date, '2026-04-27');
+  assert.strictEqual(find(list, /VAT return and payment, Q1 2026/).amount, Math.round(r.a.quarters[0].due * 100) / 100);
+  assert.deepStrictEqual(list.filter(e => e.tag === 'social').map(e => e.date), ['2026-03-31', '2026-06-30', '2026-09-30', '2026-12-31']);
+  assert.strictEqual(find(list, /Income tax return/).date, '2026-11-16');
+  assert.ok(find(list, /Income tax return/).moved);
+});
+
+test('Belgium, not VAT-registered: no VAT dates', () => {
+  assert.ok(!setup('be-self', false).list.some(e => e.tag === 'vat'));
+});
+
+test('Belgium, employee: 2026 online return deadline was extended to 19 July', () => {
+  const { list } = setup('eor-be');
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].date, '2026-07-19');
+});
+
+test('Spain, autónomo: quarterly 130 and 303, monthly RETA, Renta by 30 June', () => {
+  const { list, r } = setup('es-autonomo');
+  assert.deepStrictEqual(list.filter(e => /modelo 303/.test(e.title)).map(e => e.date), ['2026-01-30', '2026-04-20', '2026-07-20', '2026-10-20']);
+  assert.strictEqual(list.filter(e => /RETA/.test(e.title)).length, 12);
+  assert.strictEqual(find(list, /RETA\), May/).date, '2026-05-29');   // last working day
+  assert.ok(Math.abs(find(list, /modelo 130\), Q1 2026/).amount - Math.max(0, line(r, 'net_yield')) * 0.2 / 4) < 0.01);
+  assert.strictEqual(find(list, /Renta 2025/).date, '2026-06-30');
+});
+
+test('Spain, special regime: modelo 151 instead of the usual return', () => {
+  const S = Store.fresh(TODAY), scn = S.scenarios.find(s => s.id === 'eor-es');
+  scn.values.find(v => v.key === 'beckham').value = 1;
+  const list = Calendar.events({ kind: 'es-employee', year: 2026, scn, vat: false, res: () => null });
+  assert.deepStrictEqual(list.map(e => e.title), ['Special-regime income tax return (modelo 151), 2025']);
+});
+
+test('Italy, flat-rate: balance and instalments moved to 20 July 2026, stamp duty per quarter', () => {
+  const { list, S } = setup('it-forfettario');
+  const saldo = list.filter(e => /balance 2025/.test(e.title));
+  assert.strictEqual(saldo.length, 2);
+  assert.ok(saldo.every(e => e.date === '2026-07-20' && /DL 89\/2026/.test(e.moved)));
+  assert.strictEqual(find(list, /Flat-rate tax: 2nd instalment/).date, '2026-11-30');
+  assert.ok(!list.some(e => e.tag === 'vat'), 'no VAT under the flat-rate regime');
+  const q1 = S.income.filter(e => e.date >= '2026-01-01' && e.date < '2026-04-01' && e.amount > 77.47).length;
+  assert.strictEqual(find(list, /Stamp duty on e-invoices, Q1 2026/).amount, 2 * q1);
+  assert.strictEqual(find(list, /Stamp duty on e-invoices, Q1 2026/).date, '2026-06-01');
+  assert.strictEqual(find(list, /Modello Redditi/).date, '2026-11-02');
+});
+
+test('Italy, instalments: balance minus last year\'s advances, 50/50 split', () => {
+  const S = Store.fresh(TODAY), scn = S.scenarios.find(s => s.id === 'it-forfettario');
+  const fake = tax => ({ r: { lines: [{ key: 'substitute_tax', value: tax }, { key: 'inps', value: 0 }] }, a: null });
+  const res = y => ({ 2025: fake(3000), 2024: fake(2000) })[y] || null;
+  const list = Calendar.events({ kind: 'it-forf', year: 2026, scn, vat: false, res });
+  assert.strictEqual(find(list, /Flat-rate tax: balance/).amount, 1000 + 1500);
+  assert.strictEqual(find(list, /Flat-rate tax: 2nd/).amount, 1500);
+});
+
+test('Italy, company: monthly F24 on the 16th, August moved to the 20th', () => {
+  const { list } = setup('it-srl');
+  const f24 = list.filter(e => /director pay/.test(e.title));
+  assert.strictEqual(f24.length, 12);
+  assert.strictEqual(f24[7].date, '2026-08-20');
+  assert.strictEqual(find(list, /Quarterly VAT payment, Q2/).date, '2026-08-20');
+});
+
+test('every event has a date in the year, a known tag and a unique id', () => {
+  for (const id of ['be-self', 'be-srl', 'be-smart', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it']) {
+    const { list } = setup(id);
+    assert.ok(list.length, id);
+    const ids = new Set();
+    for (const e of list) {
+      assert.ok(!e.date || e.date.startsWith('2026'), id + ' ' + e.title);
+      assert.ok(['tax', 'vat', 'social', 'company', 'filing'].includes(e.tag), id + ' ' + e.tag);
+      assert.ok(e.what, id + ' ' + e.title);
+      assert.ok(!ids.has(e.id), id + ' duplicate ' + e.id); ids.add(e.id);
+      for (const s of e.sources || []) assert.ok(s.t && s.u, id + ' source');
+    }
+  }
+});
+
+test('iCalendar export: all-day events, escaped text, lines folded at 75 octets', () => {
+  const { list } = setup('be-self');
+  const text = Calendar.ics(list, { stamp: '20261210T000000Z' });
+  assert.ok(text.startsWith('BEGIN:VCALENDAR\r\n') && text.endsWith('END:VCALENDAR\r\n'));
+  assert.strictEqual((text.match(/BEGIN:VEVENT/g) || []).length, list.filter(e => e.date).length);
+  assert.ok(text.includes('DTSTART;VALUE=DATE:20260410'));
+  assert.ok(text.includes('TRIGGER:-P3D'));
+  for (const l of text.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75, l);
+  assert.ok(!/[^\\],/.test(text.split('\r\n').filter(l => l.startsWith('SUMMARY')).join('')), 'commas escaped');
+});

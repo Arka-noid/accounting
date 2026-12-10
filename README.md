@@ -13,11 +13,12 @@ A simple personal accountant in the browser. Book your invoices and expenses, ke
 | Page | What it does |
 |---|---|
 | **Dashboard** | The year at a glance: income, expenses, profit, unpaid invoices, a monthly chart, and, for the scenario you pick, what you keep, the taxes and contributions, how much to set aside from every invoice, and the VAT due this quarter. Switch between *entries so far* and a *projected full year*. Compare every scenario on the same books. |
-| **Income** | Your invoices: date, number, client, description, amount excl. VAT, VAT rate, paid or unpaid. Search, filter, export to CSV. |
-| **Expenses** | Your costs: date, supplier, description, category, amount, VAT, and the deductible share. Totals by category. |
-| **VAT** | Per quarter: VAT collected, VAT on expenses, balance to pay or refund. |
+| **Income** | Your invoices: date, number, client, description, hours × rate per hour or an amount, in euros or another currency with its exchange rate, the VAT treatment (domestic, EU reverse charge, outside the EU, exempt) with the mention to print, paid or unpaid. Search, filter, export to CSV. All totals are in euros. |
+| **Expenses** | Your costs: date, supplier, description, category, amount (any currency, converted to euros), VAT, and the deductible share. Totals by category. |
+| **VAT** | Per quarter: VAT collected, VAT on expenses, balance to pay or refund, and the EU and non-EU sales to report. |
+| **Calendar** | The year's tax, VAT and social contribution deadlines for the scenario's country and status (Belgium, Spain, Italy: self-employed, company, employee), with amounts estimated from the scenario and your books, sources, and an `.ics` file for your calendar app. |
 | **Scenarios** | Ready-made scenarios and your own, built from line items. |
-| **Settings** | Your name, number format and currency, VAT registration, expense categories, backup and restore, CSV export. |
+| **Settings** | Your name, number format, VAT registration, expense categories, backup and restore, CSV export. |
 
 ## Scenarios
 

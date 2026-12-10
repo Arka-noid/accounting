@@ -5,7 +5,7 @@
   const S = Store.load(localStorage, UI.today());
 
   const BUCKETS = { income: 'Income', expenses: 'Expenses', social: 'Social contributions', tax: 'Taxes', fees: 'Fees', retained: 'Kept in the company or set aside', none: 'Neither (moves money)' };
-  const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
+  const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['calendar', 'Calendar'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
 
   // ---------- saving ----------
   let saveTimer = null;
@@ -167,6 +167,6 @@
   window.addEventListener('resize', topH);
   $('#year').addEventListener('change', e => { S.year = +e.target.value; save(); render(); });
 
-  window.App = { S, save, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, regimesHtml, bindRegimes, BUCKETS, years };
+  window.App = { S, save, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, BUCKETS, years };
   render();
 })();
