@@ -84,3 +84,16 @@ test('repair: calculations are in EUR, and remembered exchange rates survive', (
   assert.strictEqual(s.settings.currency, 'EUR');
   assert.deepStrictEqual(s.settings.fx, { USD: 0.9 });
 });
+
+test('repair: comparison settings and regime details follow the preset, the ticked value stays', () => {
+  const S = Store.fresh('2026-12-10');
+  delete S.settings.compare;
+  const v = S.scenarios.find(s => s.id === 'eor-es').values.find(x => x.key === 'beckham');
+  v.value = 1; delete v.years; v.note = 'old note';
+  const r = Store.repair(JSON.parse(JSON.stringify(S)), '2026-12-10');
+  assert.deepStrictEqual(r.settings.compare, { hours: 0, target: 3000, picked: [], colors: {} });
+  const w = r.scenarios.find(s => s.id === 'eor-es').values.find(x => x.key === 'beckham');
+  assert.strictEqual(w.value, 1);
+  assert.strictEqual(w.years, 6);
+  assert.notStrictEqual(w.note, 'old note');
+});

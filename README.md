@@ -17,6 +17,7 @@ A simple personal accountant in the browser. Book your invoices and expenses, ke
 | **Expenses** | Your costs: date, supplier, description, category, amount (any currency, converted to euros), VAT, and the deductible share. Totals by category. |
 | **VAT** | Per quarter: VAT collected, VAT on expenses, balance to pay or refund, and the EU and non-EU sales to report. |
 | **Calendar** | The year's tax, VAT and social contribution deadlines for the scenario's country and status (Belgium, Spain, Italy: self-employed, company, employee), with amounts estimated from the scenario and your books, sources, and an `.ics` file for your calendar app. |
+| **Compare** | Every scenario on the same books: what you keep per year, per month and per hour worked; the income (or, for an employer of record, the gross salary) needed to keep a target per month; leave, sickness and pension cover; a chart of what you keep against income, to see where one status starts to beat another; and the first five years, as a company's early-year rates and special regimes end. |
 | **Scenarios** | Ready-made scenarios and your own, built from line items. |
 | **Settings** | Your name, number format, VAT registration, expense categories, backup and restore, CSV export. |
 

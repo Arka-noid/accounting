@@ -262,3 +262,27 @@ test('special tax regimes are optional: off by default, with requirements and kn
   assert.strictEqual(line(low, 'expat_ok').value, 0);
   near(low.net, run('eor-be', { contract_gross: 50000 }).net, 0.01);
 });
+
+test('comparisons: the income needed for a target net, and the first five years', () => {
+  const Store = require('../js/store.js');
+  const S = Store.fresh('2026-12-10'), a = Engine.aggregate(S, { year: 2026, project: true, today: '2026-12-10' });
+  for (const scn of S.scenarios) {
+    const need = Engine.solveIncome(scn, a, 36000);
+    assert.ok(need, scn.id);
+    assert.ok(Math.abs(need.net - 36000) < 5, scn.id + ' reaches the target: ' + need.net);
+    assert.ok(Math.abs(Engine.runAt(scn, a, need.x).net - need.net) < 0.01, scn.id);
+  }
+  // an employer-of-record contract salary is what the solver changes
+  const eor = Engine.withValues(S.scenarios.find(s => s.id === 'eor-be'), { contract_gross: 60000 });
+  const need = Engine.solveIncome(eor, a, 36000);
+  assert.ok(need.income > need.x, 'the client pays more than the gross salary');
+  // Belgian SRL: 30 % dividend withholding in the first two years, the reduced rate from year 3
+  const srl = Engine.overYears(S.scenarios.find(s => s.id === 'be-srl'), a, 5).map(r => r.net);
+  assert.ok(srl[0] === srl[1] && srl[2] > srl[1] && srl[2] === srl[4], srl.join(' '));
+  // a ticked regime ends after its legal duration (Beckham: 6 years)
+  const es = Engine.withValues(S.scenarios.find(s => s.id === 'eor-es'), { beckham: 1, contract_gross: 120000 });
+  const ys = Engine.overYears(es, a, 7).map(r => r.net);
+  assert.ok(ys[5] > ys[6] + 1000, 'the regime stops in year 7: ' + ys.join(' '));
+  // every regime has a duration
+  for (const s of S.scenarios) for (const v of s.values) if (v.requires) assert.ok(v.years > 0, s.id + ' ' + v.key);
+});

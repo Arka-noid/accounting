@@ -72,7 +72,7 @@
       <h2 class="section">Breakdown</h2>
       ${App.breakdownTable(r)}
       <details class="card compare"><summary><h3>Compare all scenarios</h3></summary>
-        <p class="muted">Same books, every scenario. Click one to use it.</p>
+        <p class="muted">Same books, every scenario. Click one to use it. <a href="#compare">Compare per hour, by income and over five years</a>.</p>
         <div class="table-wrap"><table><thead><tr><th>Scenario</th><th class="num">You keep</th><th class="num">Per month</th><th class="num">Taxes and contributions</th><th class="num">Kept</th></tr></thead>
         <tbody>${S.scenarios.map(s => { const x = App.result(s, a); return `<tr class="click${s.id === scn.id ? ' current' : ''}" data-pick="${esc(s.id)}"><td>${esc(s.name)}</td><td class="num">${money(x.net)}</td><td class="num">${money(x.net / 12)}</td><td class="num">${money(x.buckets.tax + x.buckets.social)}</td><td class="num">${x.income ? percent(x.net / x.income) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
       </details>`;

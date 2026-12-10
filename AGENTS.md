@@ -19,20 +19,21 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 | `js/store.js` | State shape, demo data, migration from the v1 state, `repair()` on load. Pure. |
 | `js/ui.js` | Shared helpers: escaping, number formats, the dialog form, downloads, CSV. |
 | `js/app.js` | State loading and saving, the hash router, the scenario select, the breakdown table, the split bar. |
-| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
+| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `compare`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
 | `css/style.css` | All styles: one design system, light and dark via `light-dark()`. |
 | `tests/*.test.js` | `node:test` suites. |
 
 ## The scenario model
 
 - A scenario is `{ id, name, description, group, values: [{ key, label, value, unit }], lines: [...] }`. Ready-made ones also carry `preset` (their id) and `edited`.
-- A value with `unit: 'yesno'` shows as a checkbox and holds 1 or 0. A **special regime** (expat regimes, start-up rates) is a yes/no value that also carries `requires` (the conditions, as sentences), `note` (what it changes), `sources`, and optionally `check` (a formula that must hold, e.g. a minimum pay) with `checkFail`. It is always off by default, and the dashboard and Scenarios page show it as a checkbox in a "Special tax regimes" card; ticking it opens a pop-up with the note, requirements and sources to confirm (`App.bindRegimes`). Its lines use it with `if(...)` and `hideZero`.
+- A value with `unit: 'yesno'` shows as a checkbox and holds 1 or 0. A **special regime** (expat regimes, start-up rates) is a yes/no value that also carries `requires` (the conditions, as sentences), `note` (what it changes), `sources`, and optionally `check` (a formula that must hold, e.g. a minimum pay) with `checkFail`. It also carries `years`, its legal duration (`Engine.overYears` turns it off after that). It is always off by default, and the dashboard and Scenarios page show it as a checkbox in a "Special tax regimes" card; ticking it opens a pop-up with the note, requirements and sources to confirm (`App.bindRegimes`). Its lines use it with `if(...)` and `hideZero`.
 - A line is `{ key, label, effect, bucket, calc, hideZero, display, note, sources }`:
   - `effect`: `add` | `subtract` | `subtotal` | `info`;
   - `bucket`: `income` | `expenses` | `social` | `tax` | `fees` | `retained` | `none`;
   - `calc.type`: `data` | `fixed` | `percent` | `scale` (`mode: progressive | band`) | `formula`.
 - Any number in a `calc` may be a number or a formula string. Names: value keys, line keys, `total` (the running total before the line), `income`, `vat`, `expenses`, `expenses_deductible`, `expenses_nondeductible`, `months`.
 - `run()` iterates the whole list until the values settle (at most 200 passes). Lines may refer to later lines.
+- Comparisons: `runAt(scenario, books, x)` runs at another income (or contract salary), `solveIncome()` finds the income for a target net by bisection, `overYears()` runs the first years with `company_year` moving on.
 - Invariant, tested for every preset: `net + expenses + social + tax + fees + retained = income`. Money that only moves between the company and you (director pay) goes in bucket `none`, once subtracted and once added.
 
 ## Rules

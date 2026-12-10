@@ -323,3 +323,36 @@ textarea.auto.mono { line-height: 1.6; }
   .cal-item { grid-template-columns: 44px 1fr; padding: 12px; gap: 10px; }
   .cal-amount { grid-column: 2; text-align: left; padding-top: 0; }
 }
+
+/* ---------- compare ---------- */
+:root {
+  --c1: light-dark(#257de0, #338ced); --c2: light-dark(#f47230, #e76624); --c3: light-dark(#00b894, #00a888); --c4: light-dark(#f2a600, #d28e05);
+  --c5: light-dark(#ee7fac, #e24d8b); --c6: light-dark(#008a17, #0aac23); --c7: light-dark(#6a4ce2, #9887ef); --c8: light-dark(#ec4647, #eb6263);
+}
+.c1 { --c: var(--c1); } .c2 { --c: var(--c2); } .c3 { --c: var(--c3); } .c4 { --c: var(--c4); }
+.c5 { --c: var(--c5); } .c6 { --c: var(--c6); } .c7 { --c: var(--c7); } .c8 { --c: var(--c8); }
+.legend i[class^="c"], .cmp-tip i, .swatch { background: var(--c); }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 6px 0 8px; vertical-align: -1px; }
+.cmp-chart .series { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cmp-chart .dot { fill: var(--c); stroke: var(--panel); stroke-width: 2; }
+.cmp-chart .mark, .cmp-chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.cmp-chart .cross { stroke-dasharray: none; }
+.cmp-chart .hit-area { fill: transparent; cursor: crosshair; touch-action: pan-y; }
+.chart-wrap { position: relative; }
+.cmp-tip { position: absolute; top: 0; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); min-width: 180px; }
+.cmp-tip div { display: flex; align-items: center; gap: 6px; }
+.cmp-tip div b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp-tip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.cmp td .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+.cmp td.prot { font-size: 13px; color: var(--muted); min-width: 220px; white-space: normal; }
+.cmp td.pick { white-space: nowrap; }
+.cmp td.pick input { width: 20px; min-height: 20px; vertical-align: middle; }
+.cmp tr.current td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (max-width: 720px) {
+  .cmp td.pick { grid-column: 1 / -1; order: -1; }
+  .cmp td.pick::before { display: inline; margin-right: 8px; }
+  .cmp td.prot { min-width: 0; }
+}
+@media (max-width: 720px) {
+  .cmp-tip { position: static; margin-top: 8px; box-shadow: none; min-width: 0; }
+}

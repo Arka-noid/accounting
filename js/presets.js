@@ -108,6 +108,7 @@
   const IT_SELF_CREDIT = 'if(total_income <= 5500, 1265, if(total_income <= 28000, 500 + 765 * (28000 - total_income) / 22500, if(total_income <= 50000, 500 * (50000 - total_income) / 22000, 0)))';
   const itImpatriati = () => [
     regime('impatriati', 'Regime for people moving to Italy (impatriati)', {
+      years: 5,
       note: 'For five years, 50 % of the income from your work in Italy is exempt (60 % with a minor child, or a child born or adopted in the period), on up to 600 000 € a year.',
       requires: [
         'You were not tax-resident in Italy in the 3 years before the move: 6 years if you go on working for an employer (or its group) you already worked for abroad, 7 if you had also worked for it in Italy before. With an EOR, ask an adviser whether your earlier work for the foreign company counts.',
@@ -232,6 +233,7 @@
         V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
         regime('expat_regime', 'Belgian regime for inpatriate taxpayers', {
+          years: 5,
           note: 'For 5 years, renewable for 3: a tax-free cost allowance of up to 35 % of your pay; up to 30 % of the pay (at most 90 000 € a year) is also free of social contributions.',
           requires: [
             'You are recruited abroad to work in Belgium (or seconded by a foreign company of the same group). With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.',
@@ -331,6 +333,7 @@
         V('solid_employer_share', 'Part of the solidarity contribution paid by the employer', 83.33, '%'),
         V('other_expenses', 'Fixed deduction for employment income', 2000),
         regime('beckham', 'Beckham law: special regime for people moving to Spain', {
+          years: 6,
           note: 'The year you become resident and the next five: 24 % on employment income up to 600 000 €, 47 % above, with no personal minimum or deductions. You are taxed like a non-resident, so most foreign income other than your salary is not taxed in Spain.',
           requires: [
             'You were not tax-resident in Spain in any of the 5 years before the year you move.',
@@ -365,6 +368,7 @@
         V('coefficient', 'Profitability coefficient for your ATECO code (78 % for most professionals)', 78, '%'),
         V('tax_rate', 'Substitute tax', 15, '%'),
         regime('startup', 'Start-up rate for a new activity (5 %)', {
+          years: 5,
           note: 'The substitute tax is 5 % instead of 15 % for the first five years of the activity.',
           requires: [
             'You did not carry on a business, profession or craft in the 3 years before starting, even as a partner.',

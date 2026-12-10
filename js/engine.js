@@ -309,5 +309,48 @@
     return { net: total, income, buckets, lines: out, errors, converged };
   }
 
-  return { VAT_RULES, run, aggregate, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
+  // ---------- comparisons ----------
+  /** A copy of a scenario with some values replaced. */
+  function withValues(scenario, over) {
+    return Object.assign({}, scenario, { values: (scenario.values || []).map(v => v.key in over ? Object.assign({}, v, { value: over[v.key] }) : v) });
+  }
+  const hasValue = (scenario, key) => (scenario.values || []).some(v => v.key === key);
+  /** Books with a different income (excl. VAT); VAT and expenses keep their proportions. */
+  const withIncome = (a, x) => Object.assign({}, a, { income: x, vat: a.income ? a.vat * x / a.income : 0 });
+  /**
+   * Run the scenario at a given income. For an employer-of-record scenario with a contract
+   * salary, the salary is what changes (the employer's budget follows from it).
+   */
+  function runAt(scenario, a, x) {
+    if (hasValue(scenario, 'contract_gross') && +((scenario.values.find(v => v.key === 'contract_gross') || {}).value) > 0) return run(withValues(scenario, { contract_gross: x }), a);
+    return run(scenario, withIncome(a, x));
+  }
+  /**
+   * The income (or, for a contract salary, the gross salary) that leaves `target` net a year.
+   * Bisection: taxes rise with income, so the net does too. null when out of reach.
+   */
+  function solveIncome(scenario, a, target) {
+    const net = x => runAt(scenario, a, x).net;
+    let lo = 0, hi = Math.max(10000, target * 2);
+    while (net(hi) < target) { hi *= 2; if (hi > 1e8) return null; }
+    for (let i = 0; i < 50 && hi - lo > 0.5; i++) { const mid = (lo + hi) / 2; if (net(mid) < target) lo = mid; else hi = mid; }
+    const r = runAt(scenario, a, hi);
+    return { x: hi, income: r.income, net: r.net };
+  }
+  /**
+   * The same books over the first `n` years: a company's year counter moves on, and a
+   * special regime that is ticked ends after its `years`.
+   */
+  function overYears(scenario, a, n) {
+    const out = [];
+    for (let y = 1; y <= (n || 5); y++) {
+      const over = {};
+      if (hasValue(scenario, 'company_year')) over.company_year = y;
+      for (const v of scenario.values || []) if (v.unit === 'yesno' && v.years && +v.value && y > v.years) over[v.key] = 0;
+      out.push(run(withValues(scenario, over), a));
+    }
+    return out;
+  }
+
+  return { VAT_RULES, run, aggregate, withValues, withIncome, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });

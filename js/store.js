@@ -82,12 +82,21 @@
     s.settings = Object.assign(settings(), s.settings || {});
     s.settings.currency = 'EUR';                       // every calculation is in euros; entries carry their own currency
     if (!s.settings.fx || typeof s.settings.fx !== 'object') s.settings.fx = {};
+    const c = s.settings.compare && typeof s.settings.compare === 'object' ? s.settings.compare : {};
+    s.settings.compare = { hours: +c.hours > 0 ? +c.hours : 0, target: +c.target > 0 ? +c.target : 3000, picked: Array.isArray(c.picked) ? c.picked.filter(x => typeof x === 'string').slice(0, 6) : [], colors: c.colors && typeof c.colors === 'object' ? c.colors : {} };
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
       const mine = s.scenarios.find(x => x.id === p.id);
       if (!mine) s.scenarios.push(p);
-      else if (mine.preset === p.id) mine.group = p.group;   // the drop-down group is not editable: follow the preset's
+      else if (mine.preset === p.id) {
+        mine.group = p.group;   // the drop-down group is not editable: follow the preset's
+        // a special regime's conditions, notes and sources follow the preset; whether it is ticked stays yours
+        for (const pv of p.values) {
+          const v = pv.requires && (mine.values || []).find(x => x.key === pv.key);
+          if (v) for (const k of ['label', 'unit', 'requires', 'note', 'sources', 'check', 'checkFail', 'years']) { if (k in pv) v[k] = pv[k]; else delete v[k]; }
+        }
+      }
     }
     for (const list of [s.income, s.expenses]) for (const e of list) if (!e.id) e.id = uid();
     if (!s.scenarios.some(x => x.id === s.active)) s.active = s.scenarios[0].id;
