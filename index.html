@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Accounting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<section id="login" class="login" hidden aria-labelledby="loginTitle">
+  <form id="loginForm" class="panel">
+    <h1 id="loginTitle">Accounting</h1>
+    <p class="mute small">This app is private. Enter the password to continue.</p>
+    <label class="stack"><span>Password</span><input id="password" type="password" autocomplete="current-password" required></label>
+    <label class="check small"><input id="remember" type="checkbox"> Stay signed in on this device</label>
+    <button id="loginBtn" type="submit">Sign in</button>
+    <p id="loginMsg" class="small" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+<header>
+  <div>
+    <h1>Accounting</h1>
+    <p class="mute" style="margin:6px 0 0;max-width:70ch">Enter your invoices and expenses once, pick a scenario, and see where every euro goes: expenses, social contributions, taxes, and what you keep.</p>
+  </div>
+  <div class="row">
+    <button class="ghost" id="exportBtn" type="button">Export data</button>
+    <label class="btn ghost" style="border:1px solid var(--line)">Import<input id="importFile" type="file" accept="application/json" hidden></label>
+    <button class="ghost" id="logoutBtn" type="button">Sign out</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel" aria-label="Inputs">
+    <div class="tabs" role="tablist" id="inputTabs">
+      <button type="button" role="tab" data-tab="invoices" aria-selected="true">Invoices</button>
+      <button type="button" role="tab" data-tab="expenses" aria-selected="false">Expenses</button>
+      <button type="button" role="tab" data-tab="situation" aria-selected="false">Situation</button>
+      <button type="button" role="tab" data-tab="invest" aria-selected="false">Investing (ETF)</button>
+    </div>
+    <div id="inputPanel"></div>
+  </section>
+
+  <section aria-label="Results">
+    <div class="scenario">
+      <label for="scenario">Scenario</label>
+      <select id="scenario"></select>
+      <div class="row">
+        <button type="button" class="ghost" id="dupBtn">Duplicate</button>
+        <button type="button" class="ghost" id="resetBtn">Reset to default</button>
+        <button type="button" class="ghost" id="delBtn">Delete</button>
+      </div>
+    </div>
+    <p class="mute small" id="detailDesc"></p>
+    <div class="cards" id="summary"></div>
+    <div class="bars" id="scenarioBar"></div>
+    <div class="legend">
+      <span><i style="background:var(--net)"></i>You keep</span><span><i style="background:var(--soc)"></i>Social contributions</span><span><i style="background:var(--tax)"></i>Taxes</span><span><i style="background:var(--fee)"></i>Fees</span><span><i style="background:var(--exp)"></i>Expenses</span><span><i style="background:var(--ret)"></i>Kept in company</span>
+    </div>
+
+    <h2 style="margin-top:24px">Breakdown</h2>
+    <table class="breakdown" id="breakdown"></table>
+    <ul class="notes mute" id="notes"></ul>
+    <details class="editor" id="editor"><summary>Edit this scenario</summary><div id="editorBody"></div></details>
+
+    <details class="editor" id="compare">
+      <summary>Compare all scenarios</summary>
+      <p class="mute small">Same invoices and expenses, every scenario. The best result is highlighted. Click one to open its breakdown.</p>
+      <div class="cards" id="cards"></div>
+      <div class="bars" id="bars"></div>
+    </details>
+  </section>
+</main>
+
+<footer class="mute small" style="padding:0 max(4vw,16px) 32px;max-width:1440px;margin:0 auto">
+  Estimates for planning, not tax advice. Rates are for 2026 income; check them with an accountant. <span class="pill">Official</span> = government or parliament source, <span class="pill n">Secondary</span> = accountant or publisher. Your data stays in this browser.
+</footer>
+</div>
+
+<script src="js/auth-config.js"></script>
+<script src="js/auth.js"></script>
+<script>Auth.gate(window.AUTH_CONFIG, ['js/templates.js', 'js/engine.js', 'js/app.js']);</script>
+</body>
+</html>
