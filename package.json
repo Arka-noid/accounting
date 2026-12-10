@@ -1,6 +1,6 @@
 {
   "name": "accounting",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "A small accounting app: enter invoices and expenses once, pick a scenario (Smart, self-employed, company, ...) and see the full breakdown of taxes, contributions and what you keep.",
   "scripts": {

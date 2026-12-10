@@ -27,6 +27,7 @@ A static, client-side accounting app. The user enters invoices and expenses once
 - **Every model returns** `{ net, buckets: { soc, tax, fees, exp, retained }, lines, notes }`, and `net + soc + tax + fees + exp + retained` must equal what was invoiced (a test checks it for every built-in template).
 - **Rates are percentages** (`20.5` means 20.5 %). Brackets are `[[upperLimit | null, ratePct], …]`, `null` = no upper limit.
 - **Cite sources.** A calculation line with a legal basis gets `basis` text and `src` keys pointing into `SOURCES`; mark `o: true` only for government or parliament sources.
+- **Bump the asset version on every change to `js/` or `css/`.** `index.html` loads each file with `?v=<version>` so browsers never mix a new page with old cached files (GitHub Pages caches for 10 minutes). Change `version` in `package.json` and every `?v=` in `index.html` together; `tests/assets.test.js` checks it.
 - **Escape user text** with `esc()` before putting it in HTML.
 - **Saved state is user data.** If you change the shape of the state in `app.js`, migrate old states on load; do not wipe them. New built-in templates are added to saved states automatically.
 
