@@ -89,6 +89,7 @@
     for (const p of Presets.presets()) {
       const mine = s.scenarios.find(x => x.id === p.id);
       if (!mine) s.scenarios.push(p);
+      else if (mine.preset === p.id && !mine.edited) Object.assign(mine, p);   // never edited: follow the updated preset (new regimes, fixed figures)
       else if (mine.preset === p.id) {
         mine.group = p.group;   // the drop-down group is not editable: follow the preset's
         // a special regime's conditions, notes and sources follow the preset; whether it is ticked stays yours

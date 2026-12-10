@@ -83,7 +83,7 @@
     const booked = Math.round(a.hours || 0), hours = c.hours || booked || 1600;
     if (!c.picked.length || !c.picked.some(id => S.scenarios.some(s => s.id === id))) {
       const group = active.preset ? active.group : null;
-      c.picked = [active.id, ...S.scenarios.filter(s => s.id !== active.id && group && s.group === group).map(s => s.id)].slice(0, MAX);
+      c.picked = [active.id, ...S.scenarios.filter(s => s.id !== active.id && group && s.group === group).map(s => s.id)].slice(0, 4);
     }
     c.picked = c.picked.filter(id => S.scenarios.some(s => s.id === id));
     const colors = slots(c);

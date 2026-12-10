@@ -20,6 +20,8 @@
     be_inasti: { t: 'FPS Social Security / INASTI: 2026 contribution table', u: 'https://socialsecurity.belgium.be/sites/default/files/content/docs/fr/elaboration-politique-sociale/independants/note_de_cotisations_2026_tableau_fr.pdf', k: 'official' },
     be_prog: { t: 'Chamber: Programme Law of 30 May 2026 (Doc. 56 1378)', u: 'https://www.lachambre.be/FLWB/Pdf/56/1378/56K1378027.pdf', k: 'official' },
     be_corp: { t: 'belgium.be: corporate tax', u: 'https://www.belgium.be/fr/economie/entreprise/fiscalite_et_comptabilite/impots_des_societes', k: 'official' },
+    be_starter: { t: 'Securex: reduced minimum contributions for first-time starters (primostarters)', u: 'https://www.securex.be/fr/lex4you/independant/droits-et-obligations/independant-a-titre-principal/obligations-d-un-independant-a-titre-principal/payer-des-cotisations-sociales/comment-sont-calculees-les-cotisations-sociales/cotisations-minimum-reduites-(primostarters)', k: 'secondary' },
+    be_side: { t: 'UCM: main or side activity (rates, contributions)', u: 'https://www.ucm.be/documents/je-demarre/note-dinfo-principal-ou-complementaire', k: 'secondary' },
     be_p215: { t: 'Partena: art. 215 conditions', u: 'https://www.partena-professional.be/fr/node/22729', k: 'secondary' },
     be_dir: { t: 'Billy: director flat-rate expenses', u: 'https://billy.tech/guide/fiscalite/frais-professionnels/frais-forfaitaires-dirigeant/', k: 'secondary' },
     be_cc: { t: 'Partena: 2026 company contribution', u: 'https://www.partena-professional.be/fr/node/22547', k: 'secondary' },
@@ -96,6 +98,49 @@
   const esIrpf = base => [
     sub('irpf_state', 'IRPF, state scale', 'tax', scale(base, ES_STATE, { allowance: 'family_minimum', stackOn: 'other_income' }), { sources: ['es_irpf'], note: 'Art. 63 Ley 35/2006' }),
     sub('irpf_regional', 'IRPF, regional scale', 'tax', scale(base, ES_REGION, { allowance: 'family_minimum', stackOn: 'other_income' }), { sources: ['es_auton'], note: 'Art. 74 Ley 35/2006. Your region sets this half: edit the brackets to match it.' })
+  ];
+
+  // Belgian employees: the expat regime and the special social security contribution
+  const beExpatValues = who => [
+    regime('expat_regime', 'Belgian regime for inpatriate taxpayers', {
+      years: 5,
+      note: 'For 5 years, renewable for 3: a tax-free cost allowance of up to 35 % of your pay; up to 30 % of the pay (at most 90 000 € a year) is also free of social contributions.',
+      requires: [
+        'You are recruited abroad to work in Belgium (or seconded by a foreign company of the same group). ' + who,
+        'In the 60 months before you start, you were not resident in Belgium and did not live within 150 km of the Belgian border.',
+        'Your gross pay is at least 70 000 € a year (no minimum for researchers).',
+        'The employer applies to the FPS Finance within 3 months of your first day of work.'
+      ],
+      check: 'gross >= expat_min_pay', checkFail: 'Your gross pay is below the minimum of the regime, so it does not apply here.',
+      sources: ['be_expat_fin', 'be_expat']
+    }),
+    V('expat_tax_pct', 'Expat regime: tax-free part of the pay', 35, '%'),
+    V('expat_ss_pct', 'Expat regime: part free of social contributions', 30, '%'), V('expat_ss_cap', 'Expat regime: cap on the part free of social contributions', 90000),
+    V('expat_min_pay', 'Expat regime: minimum gross pay', 70000)
+  ];
+  const beExpatLines = () => [
+    info('expat_ok', 'Expat regime applies', fx('and(expat_regime, gross >= expat_min_pay)'), { display: 'yesno', hideZero: true, sources: ['be_expat'], note: 'For people recruited abroad who did not live within 150 km of Belgium in the previous five years; the employer applies within three months. Paid as a cost allowance on top of the salary.' }),
+    info('ss_exempt', 'Expat allowance free of social contributions', fx('if(expat_ok, min(gross * expat_ss_pct / 100, expat_ss_cap), 0)'), { hideZero: true, sources: ['be_expat'] }),
+    info('tax_exempt', 'Expat allowance free of income tax', fx('if(expat_ok, gross * expat_tax_pct / 100, 0)'), { hideZero: true, sources: ['be_expat'] })
+  ];
+  const beSpecialSoc = () => sub('special_soc', 'Special social security contribution', 'social', scale('gross - employee_soc', [[18592.02, 0], [21070.96, 9], [60181.95, 1.3], [null, 0]], { cap: 731.28 }), { sources: ['be_onss'], note: 'Withheld monthly; the scale shown is for a single person. For a couple it depends on the household\'s income.' });
+
+  // Belgian self-employed: the same lines for the main activity and the side activity, which differ in the social contributions
+  const BE_SELF_VALUES = () => [
+    V('accountant', 'Accountant per year', 1500),
+    yesno('use_flat_rate', 'Use the flat-rate deduction instead of real expenses'), V('flat_cap', 'Flat-rate deduction cap', 5340),
+    V('soc_fund_fee', 'Social fund management fee', 4.05, '%')
+  ];
+  const beSelfLines = social => [
+    invoiced(),
+    sub('prof_expenses', 'Professional expenses (deductible part)', 'expenses', data('expenses', 'deductible'), { sources: ['be_prof'], note: 'Real expenses, art. 49 CIR 92.' }),
+    sub('accountant_fee', 'Accountant', 'fees', fixed('accountant')),
+    social,
+    info('flat_rate', 'Flat-rate deduction', scale('if(use_flat_rate, taxable_income, 0)', [[7720, 28.7], [15340, 10], [25530, 5], [null, 3]], { cap: 'flat_cap' }), { hideZero: true, sources: ['be_prof'], note: 'Art. 51 CIR 92. Used instead of real expenses when "use flat rate" is 1.' }),
+    info('taxable_income', 'Taxable income', fx('invoiced - accountant_fee - if(use_flat_rate, flat_rate, prof_expenses) - social')),
+    beIncomeTax('income_tax', 'Income tax', 'taxable_income'),
+    nondeductible(),
+    keep()
   ];
 
   // Shared Italian rules
@@ -175,20 +220,54 @@
       id: 'be-self', group: 'Belgium', name: 'Self-employed (Belgium)',
       description: 'Self-employed as a main activity (indépendant à titre principal), single person.',
       values: [
-        V('accountant', 'Accountant per year', 1500),
-        yesno('use_flat_rate', 'Use the flat-rate deduction instead of real expenses'), V('flat_cap', 'Flat-rate deduction cap', 5340),
-        V('soc_min_base', 'Minimum income base for social contributions', 17374.08), V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
+        ...BE_SELF_VALUES(),
+        V('soc_min_base', 'Minimum income base for social contributions', 17374.08),
+        regime('starter', 'Reduced minimum contributions for a starter (primostarter)', {
+          years: 1,
+          note: 'In your first four quarters of a main activity, the provisional contributions are calculated on a lower minimum income. Contributions are settled later on your real income: this only lowers the minimum.',
+          requires: [
+            'You start a self-employed activity as your main activity for the first time (no earlier self-employed activity as a main activity).',
+            'You expect a low income in the first year; you ask your social insurance fund for the reduction.',
+            'It applies to the first four quarters of the activity only; afterwards the normal minimum applies.'
+          ],
+          sources: ['be_inasti', 'be_starter']
+        }),
+        V('starter_min_base', 'Starter: minimum income base', 8972.07),
+        ...BE_PERSONAL()
+      ],
+      lines: beSelfLines(sub('social', 'Social contributions (incl. fund fee)', 'social', scale('max(taxable_income, if(starter, starter_min_base, soc_min_base))', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti'], note: '20.5 % up to the first threshold, 14.16 % up to the second, on your taxable income (Royal Decree no. 38 of 1967, art. 12).' }))
+    },
+    {
+      id: 'be-self-side', group: 'Belgium', name: 'Self-employed, side activity (Belgium)',
+      description: 'Self-employed as a side activity (indépendant à titre complémentaire): you also work as an employee or are retired. Same tax as a main activity, but lower social contributions: none below a small income threshold and no minimum base above it. Social contributions give you fewer rights than a main activity.',
+      values: [
+        ...BE_SELF_VALUES(),
+        V('side_threshold', 'Income below which no contributions are due', 1922.16),
+        V('other_income', 'Other taxable income this year (your salary or pension)', 30000),
+        V('exempt', 'Tax-free amount', 11180), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
+        V('communal', 'Municipal surcharge', 7, '%')
+      ],
+      lines: beSelfLines(sub('social', 'Social contributions (incl. fund fee)', 'social', scale('if(taxable_income >= side_threshold, taxable_income, 0)', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti', 'be_side'], note: 'Side activity: nothing below the threshold, then the same rates as a main activity (20.5 % up to the first threshold), with no minimum base. If your self-employed income grows above your employment income, your fund may treat it as a main activity.' }))
+    },
+    {
+      id: 'be-employee', group: 'Belgium', name: 'Employee (Belgium)',
+      description: 'A plain salaried job in Belgium, to compare with the other options. Your income entries are what the employer spends on you each year; employer contributions come out of it, then your own contributions and tax.',
+      values: [
+        V('employer_rate', 'Employer social contributions (25 % base, plus sector and insurance costs)', 27, '%'),
+        V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
+        V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
+        ...beExpatValues('Your employer must be the one that recruits you and applies for you.'),
         ...BE_PERSONAL()
       ],
       lines: [
-        invoiced(),
-        sub('prof_expenses', 'Professional expenses (deductible part)', 'expenses', data('expenses', 'deductible'), { sources: ['be_prof'], note: 'Real expenses, art. 49 CIR 92.' }),
-        sub('accountant_fee', 'Accountant', 'fees', fixed('accountant')),
-        sub('social', 'Social contributions (incl. fund fee)', 'social', scale('max(taxable_income, soc_min_base)', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti'], note: '20.5 % up to the first threshold, 14.16 % up to the second, on your taxable income (Royal Decree no. 38 of 1967, art. 12).' }),
-        info('flat_rate', 'Flat-rate deduction', scale('if(use_flat_rate, taxable_income, 0)', [[7720, 28.7], [15340, 10], [25530, 5], [null, 3]], { cap: 'flat_cap' }), { hideZero: true, sources: ['be_prof'], note: 'Art. 51 CIR 92. Used instead of real expenses when "use flat rate" is 1.' }),
-        info('taxable_income', 'Taxable income', fx('invoiced - accountant_fee - if(use_flat_rate, flat_rate, prof_expenses) - social')),
-        beIncomeTax('income_tax', 'Income tax', 'taxable_income'),
-        nondeductible(),
+        add('budget', 'What the employer spends on you', 'income', data('income')),
+        sub('employer_costs', 'Employer social contributions (paid by the employer)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health. Count the 13th month and double holiday pay in the budget.' }),
+        subtotal('gross', 'Gross salary'),
+        ...beExpatLines(),
+        sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
+        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
+        beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
+        beSpecialSoc(),
         keep()
       ]
     },
@@ -232,21 +311,7 @@
         V('employer_rate', 'Employer social contributions (25 % base, plus sector and insurance costs)', 27, '%'),
         V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
-        regime('expat_regime', 'Belgian regime for inpatriate taxpayers', {
-          years: 5,
-          note: 'For 5 years, renewable for 3: a tax-free cost allowance of up to 35 % of your pay; up to 30 % of the pay (at most 90 000 € a year) is also free of social contributions.',
-          requires: [
-            'You are recruited abroad to work in Belgium (or seconded by a foreign company of the same group). With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.',
-            'In the 60 months before you start, you were not resident in Belgium and did not live within 150 km of the Belgian border.',
-            'Your gross pay is at least 70 000 € a year (no minimum for researchers).',
-            'The employer applies to the FPS Finance within 3 months of your first day of work.'
-          ],
-          check: 'gross >= expat_min_pay', checkFail: 'Your gross pay is below the minimum of the regime, so it does not apply here.',
-          sources: ['be_expat_fin', 'be_expat']
-        }),
-        V('expat_tax_pct', 'Expat regime: tax-free part of the pay', 35, '%'),
-        V('expat_ss_pct', 'Expat regime: part free of social contributions', 30, '%'), V('expat_ss_cap', 'Expat regime: cap on the part free of social contributions', 90000),
-        V('expat_min_pay', 'Expat regime: minimum gross pay', 70000),
+        ...beExpatValues('With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.'),
         ...BE_PERSONAL()
       ],
       lines: [
@@ -254,13 +319,11 @@
         eorFee(),
         sub('employer_costs', 'Employer social contributions (paid by the company)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health.' }),
         subtotal('gross', 'Gross salary'),
-        info('expat_ok', 'Expat regime applies', fx('and(expat_regime, gross >= expat_min_pay)'), { display: 'yesno', hideZero: true, sources: ['be_expat'], note: 'For people recruited abroad who did not live within 150 km of Belgium in the previous five years; the employer applies within three months. Paid as a cost allowance on top of the salary.' }),
-        info('ss_exempt', 'Expat allowance free of social contributions', fx('if(expat_ok, min(gross * expat_ss_pct / 100, expat_ss_cap), 0)'), { hideZero: true, sources: ['be_expat'] }),
-        info('tax_exempt', 'Expat allowance free of income tax', fx('if(expat_ok, gross * expat_tax_pct / 100, 0)'), { hideZero: true, sources: ['be_expat'] }),
+        ...beExpatLines(),
         sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
         info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
         beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
-        sub('special_soc', 'Special social security contribution', 'social', scale('gross - employee_soc', [[18592.02, 0], [21070.96, 9], [60181.95, 1.3], [null, 0]], { cap: 731.28 }), { sources: ['be_onss'], note: 'Withheld monthly; the scale shown is for a single person. For a couple it depends on the household\'s income.' }),
+        beSpecialSoc(),
         keep()
       ]
     },
@@ -269,7 +332,18 @@
       description: 'Self-employed in Spain, simplified direct estimation (estimación directa simplificada).',
       values: [
         V('gestoria', 'Gestoría (accountant) per year', 900), V('cuota_rate', 'RETA contribution rate', 31.5, '%'), V('ss_generic_pct', 'Generic deduction for the RETA band', 7, '%'),
-        yesno('tarifa_plana', 'Tarifa plana, new autónomo'), V('flat_fee_monthly', 'Tarifa plana per month', 88.64),
+        regime('tarifa_plana', 'Tarifa plana for a new autónomo', {
+          years: 1,
+          note: 'A reduced flat monthly contribution for the first 12 months, extended by 12 more if your net income stays below the minimum wage. It replaces the income-based cuota.',
+          requires: [
+            'You register as an autónomo for the first time, or you were not registered in the last 2 years (3 years if you already used the tarifa plana before).',
+            'You are not a company administrator or partner whose activity places you in the RETA through the company.',
+            'You owe no debt to Social Security or the tax office when you apply.',
+            'It lasts 12 months; the 12 months after that need an income below the minimum wage.'
+          ],
+          sources: ['es_orden', 'es_ss']
+        }),
+        V('flat_fee_monthly', 'Tarifa plana per month', 88.64),
         V('difficult_pct', 'Hard-to-justify expenses', 5, '%'), V('difficult_cap', 'Hard-to-justify cap', 2000),
         ...ES_PERSONAL()
       ],
@@ -427,7 +501,7 @@
         V('ires_rate', 'Corporate tax (IRES)', 24, '%'), V('irap_rate', 'Regional tax on production (IRAP)', 3.9, '%'),
         V('gs_rate', 'INPS Gestione Separata rate for directors', 33.72, '%'), V('gs_company_share', 'Part paid by the company', 66.67, '%'), V('gs_cap', 'INPS maximum income base', 122295),
         V('div_tax', 'Tax on dividends', 26, '%'),
-        ...IT_PERSONAL()
+        ...itImpatriati(), ...IT_PERSONAL()
       ],
       lines: [
         invoiced(),
@@ -444,7 +518,8 @@
         sub('dividend_tax', 'Tax on dividends', 'tax', fx('max(after_tax, 0) * payout_pct / 100 * div_tax / 100'), { sources: ['it_div'], note: 'Art. 27 DPR 600/1973: final 26 % withholding.' }),
         add('director_pay_in', 'Director fee received', 'none', fixed('director_pay')),
         sub('gs_personal', 'INPS on your fee, your third', 'social', fx('min(director_pay, gs_cap) * gs_rate / 100 * (100 - gs_company_share) / 100'), { sources: ['it_gs'] }),
-        info('taxable', 'Taxable fee', fx('director_pay - gs_personal'), { note: 'Taxed like a salary (art. 50 par. 1 c-bis TUIR).' }),
+        itImpatriatiLine('director_pay - gs_personal'),
+        info('taxable', 'Taxable fee', fx('director_pay - gs_personal - impatriati_exempt'), { note: 'Taxed like a salary (art. 50 par. 1 c-bis TUIR). Whether the regime for people moving to Italy covers a director fee depends on your case: confirm it with an adviser before ticking it.' }),
         ...itIrpef('taxable', 'work_credit', [
           info('work_credit', 'Tax credit for employment income', fx(IT_EMPLOYEE_CREDIT), { sources: ['it_tuir', 'it_detr'], note: 'Art. 13 par. 1 TUIR, which also covers director fees.' })
         ]),

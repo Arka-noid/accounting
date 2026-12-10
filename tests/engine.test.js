@@ -256,7 +256,7 @@ test('special tax regimes are optional: off by default, with requirements and kn
     assert.ok(v.sources.length && v.sources.every(k => Presets.SOURCES[k]), v.key);
     assert.ok(v.sources.some(k => Presets.SOURCES[k].k === 'official'), `${v.key} cites an official source`);
   }
-  assert.deepStrictEqual(found.sort(), ['eor-be:expat_regime', 'eor-es:beckham', 'eor-it:impatriati', 'it-forfettario:startup', 'it-ordinario:impatriati']);
+  assert.deepStrictEqual(found.sort(), ['be-employee:expat_regime', 'be-self:starter', 'eor-be:expat_regime', 'eor-es:beckham', 'eor-it:impatriati', 'es-autonomo:tarifa_plana', 'it-forfettario:startup', 'it-ordinario:impatriati', 'it-srl:impatriati']);
   // The Belgian regime needs 70 000 € of gross pay: below that, ticking it changes nothing.
   const low = run('eor-be', { contract_gross: 50000, expat_regime: 1 });
   assert.strictEqual(line(low, 'expat_ok').value, 0);
@@ -285,4 +285,42 @@ test('comparisons: the income needed for a target net, and the first five years'
   assert.ok(ys[5] > ys[6] + 1000, 'the regime stops in year 7: ' + ys.join(' '));
   // every regime has a duration
   for (const s of S.scenarios) for (const v of s.values) if (v.requires) assert.ok(v.years > 0, s.id + ' ' + v.key);
+});
+
+test('Belgium, side activity: no contributions below the threshold, 20.5 % above, no minimum base', () => {
+  const on = amount => Engine.aggregate({ income: [{ date: '2026-03-01', amount }], expenses: [] }, { year: 2026 });
+  const low = runOn('be-self-side', on(1500), { accountant: 0 });
+  assert.strictEqual(line(low, 'social').value, 0);
+  const mid = runOn('be-self-side', on(10000), { accountant: 0 });
+  near(line(mid, 'social').value, (10000 - line(mid, 'social').value) * 0.205 * 1.0405, 0.5);
+  const main = runOn('be-self', on(10000), { accountant: 0 });
+  assert.ok(line(main, 'social').value > line(mid, 'social').value, 'a main activity pays at least the minimum base');
+});
+
+test('Belgium, starter: ticking the regime lowers the minimum base, never raises the bill', () => {
+  const small = Engine.aggregate({ income: [{ date: '2026-03-01', amount: 6000 }], expenses: [] }, { year: 2026 });
+  const normal = runOn('be-self', small), starter = runOn('be-self', small, { starter: 1 });
+  near(line(normal, 'social').value, 17374.08 * 0.205 * 1.0405, 0.01);
+  near(line(starter, 'social').value, 8972.07 * 0.205 * 1.0405, 0.01);
+  near(run('be-self').net, 47981.23);                      // off by default: unchanged
+});
+
+test('Belgium, employee: employer costs, ONSS, tax and the special contribution', () => {
+  const r = run('be-employee');
+  near(line(r, 'gross').value, 105600 / 1.27, 0.01);
+  near(line(r, 'employee_soc').value, line(r, 'gross').value * 0.1307, 0.01);
+  assert.ok(r.net > 0 && r.net < line(r, 'gross').value);
+  const x = run('be-employee', { expat_regime: 1 });
+  assert.ok(x.net > r.net, 'the expat regime raises what you keep');
+  assert.strictEqual(line(x, 'expat_ok').value, 1);
+});
+
+test('Italy, company SRL: the regime for people moving to Italy exempts part of the director fee', () => {
+  const off = run('it-srl'), on = run('it-srl', { impatriati: 1 });
+  near(line(on, 'impatriati_exempt').value, line(on, 'taxable').value === 0 ? 0 : (40000 - line(on, 'gs_personal').value) * 0.5, 0.01);
+  assert.ok(on.net > off.net);
+});
+
+test('Spain, tarifa plana is an optional regime', () => {
+  assert.ok(run('es-autonomo', { tarifa_plana: 1 }).net > run('es-autonomo').net);
 });

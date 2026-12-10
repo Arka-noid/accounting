@@ -14,7 +14,7 @@ test('fresh state: demo year with every preset', () => {
   assert.strictEqual(a.income, 105600);
   assert.strictEqual(a.expenses, 5400);
   assert.strictEqual(a.unpaidCount, 2);
-  assert.deepStrictEqual(s.scenarios.map(x => x.id), ['be-smart', 'be-self', 'be-srl', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it', 'generic']);
+  assert.deepStrictEqual(s.scenarios.map(x => x.id), ['be-smart', 'be-self', 'be-self-side', 'be-employee', 'be-srl', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it', 'generic']);
 });
 
 test('migration from the first version keeps invoices and expenses', () => {
@@ -34,7 +34,7 @@ test('migration from the first version keeps invoices and expenses', () => {
   assert.deepStrictEqual(s.expenses.map(x => [x.description, x.category, x.deductiblePct]), [['Rent share', 'Home office', 100], ['Laptop', 'Office & fixed costs', 50], ['Train', 'Project costs', 100]]);
   assert.ok(!s.demo);
   assert.match(s.notice, /2 edited or custom template/);
-  assert.strictEqual(s.scenarios.length, 12);
+  assert.strictEqual(s.scenarios.length, 14);
 });
 
 test('repair adds missing presets and settings without dropping data', () => {
@@ -42,7 +42,7 @@ test('repair adds missing presets and settings without dropping data', () => {
   assert.strictEqual(s.income.length, 1);
   assert.ok(s.income[0].id);
   assert.strictEqual(s.scenarios[0].id, 'mine');
-  assert.strictEqual(s.scenarios.length, 13);
+  assert.strictEqual(s.scenarios.length, 15);
   assert.strictEqual(s.active, 'mine');
   assert.ok(s.settings.categories.includes('Home office'));
 });
@@ -90,10 +90,23 @@ test('repair: comparison settings and regime details follow the preset, the tick
   delete S.settings.compare;
   const v = S.scenarios.find(s => s.id === 'eor-es').values.find(x => x.key === 'beckham');
   v.value = 1; delete v.years; v.note = 'old note';
+  S.scenarios.find(s => s.id === 'eor-es').edited = true;   // ticking a regime marks the scenario edited
   const r = Store.repair(JSON.parse(JSON.stringify(S)), '2026-12-10');
   assert.deepStrictEqual(r.settings.compare, { hours: 0, target: 3000, picked: [], colors: {} });
   const w = r.scenarios.find(s => s.id === 'eor-es').values.find(x => x.key === 'beckham');
   assert.strictEqual(w.value, 1);
   assert.strictEqual(w.years, 6);
   assert.notStrictEqual(w.note, 'old note');
+});
+
+test('repair: an unedited preset follows the updated one, an edited one is kept', () => {
+  const Presets = require('../js/presets.js'), Store = require('../js/store.js');
+  const s = Store.fresh('2026-06-01');
+  const a = s.scenarios.find(x => x.id === 'be-self'), b = s.scenarios.find(x => x.id === 'es-autonomo');
+  a.values = a.values.filter(v => v.key !== 'starter');         // an old saved copy without the new regime
+  b.values = b.values.filter(v => v.key !== 'tarifa_plana'); b.edited = true;
+  Store.repair(s, '2026-06-01');
+  assert.ok(s.scenarios.find(x => x.id === 'be-self').values.some(v => v.key === 'starter'));
+  assert.ok(!s.scenarios.find(x => x.id === 'es-autonomo').values.some(v => v.key === 'tarifa_plana'));
+  assert.ok(Presets.presets().length === s.scenarios.length);
 });
