@@ -175,10 +175,13 @@
       income: sum(inc.filter(e => month(e) === i + 1), e => +e.amount || 0),
       expenses: sum(exp.filter(e => month(e) === i + 1), e => +e.amount || 0)
     }));
+    const rule = e => (VAT_RULES[e.vatRule] ? e.vatRule : 'domestic');
     const quarters = [1, 2, 3, 4].map(q => {
-      const collected = sum(inc.filter(e => quarter(e) === q), vatOf);
+      const qi = inc.filter(e => quarter(e) === q);
+      const collected = sum(qi, vatOf);
       const deductible = sum(exp.filter(e => quarter(e) === q), e => vatOf(e) * (e.deductiblePct == null || e.deductiblePct === '' ? 100 : +e.deductiblePct) / 100);
-      return { collected, deductible, due: collected - deductible };
+      const sales = r => sum(qi.filter(e => rule(e) === r), e => +e.amount || 0);
+      return { collected, deductible, due: collected - deductible, domestic: sales('domestic'), eu: sales('eu'), nonEu: sales('non_eu'), exempt: sales('exempt') };
     });
     return {
       factor,
@@ -186,12 +189,21 @@
       vat: sum(inc, vatOf) * factor,
       unpaid: sum(inc.filter(e => !e.paid), e => (+e.amount || 0) + vatOf(e)),
       unpaidCount: inc.filter(e => !e.paid).length,
+      hours: sum(inc, e => +e.hours || 0) * factor,
       expenses: sum(exp, e => +e.amount || 0) * factor,
       deductible: sum(exp, ded) * factor,
       byCategory, months, quarters,
       count: { income: inc.length, expenses: exp.length }
     };
   }
+
+  /** How VAT applies to an invoice. Only 'domestic' charges VAT; the others carry a mention on the invoice instead. */
+  const VAT_RULES = {
+    domestic: { label: 'Domestic: charge VAT', short: '' },
+    eu: { label: 'EU business client: reverse charge', short: 'Reverse charge', mention: 'Reverse charge: VAT to be accounted for by the customer (art. 196 of Directive 2006/112/EC).' },
+    non_eu: { label: 'Client outside the EU: no EU VAT', short: 'Outside the EU', mention: 'Not subject to EU VAT: the place of supply is outside the EU (art. 44 of Directive 2006/112/EC).' },
+    exempt: { label: 'Exempt or small-business scheme', short: 'Exempt', mention: 'VAT exempt (small-business scheme or exempt activity): state the article of your national VAT law.' }
+  };
 
   // ---------- scenarios ----------
   const BUCKETS = ['expenses', 'social', 'tax', 'fees', 'retained'];
@@ -297,5 +309,5 @@
     return { net: total, income, buckets, lines: out, errors, converged };
   }
 
-  return { run, aggregate, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
+  return { VAT_RULES, run, aggregate, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });

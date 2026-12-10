@@ -60,3 +60,27 @@ test('repair moves ready-made scenarios into their current group, keeping edits'
   assert.strictEqual(s.scenarios.find(x => x.id === 'my-x').group, 'My scenarios');
   assert.ok(s.scenarios.every(x => !x.preset || x.group !== 'Employer of record'));
 });
+
+test('entries: hours × rate, foreign currency converted to EUR, VAT treatment', () => {
+  // 80 hours at 55 €/h, domestic client: 4 400 € and 21 % VAT
+  const a = Store.finishEntry({ hours: 80, hourlyRate: 55, amountCur: 0, currency: 'EUR', vat: 21, vatRule: 'domestic' }, 'income');
+  assert.deepStrictEqual([a.amountCur, a.amount, a.fx, a.vat], [4400, 4400, 1, 21]);
+  // 80 hours at 60 $/h to a US company at 0.86 €/$: 4 800 $ = 4 128 €, no EU VAT
+  const b = Store.finishEntry({ hours: 80, hourlyRate: 60, currency: 'USD', fx: 0.86, vat: 21, vatRule: 'non_eu' }, 'income');
+  assert.deepStrictEqual([b.amountCur, b.amount, b.vat], [4800, 4128, 0]);
+  // an expense in USD
+  const c = Store.finishEntry({ amountCur: 20, currency: 'USD', fx: 0.86, vat: 0 }, 'expenses');
+  assert.strictEqual(c.amount, 17.2);
+  // the books add up in EUR, and VAT is only on domestic sales
+  const A = Engine.aggregate({ income: [a, b].map((x, i) => Object.assign(x, { date: '2026-0' + (i + 1) + '-10' })), expenses: [] }, { year: 2026 });
+  assert.strictEqual(A.income, 8528);
+  assert.strictEqual(A.hours, 160);
+  assert.strictEqual(A.vat, 924);
+  assert.deepStrictEqual([A.quarters[0].domestic, A.quarters[0].nonEu, A.quarters[0].collected], [4400, 4128, 924]);
+});
+
+test('repair: calculations are in EUR, and remembered exchange rates survive', () => {
+  const s = Store.load(memory({ [Store.KEY]: JSON.stringify({ income: [], expenses: [], scenarios: [], settings: { currency: 'USD', fx: { USD: 0.9 } } }) }), '2026-12-10');
+  assert.strictEqual(s.settings.currency, 'EUR');
+  assert.deepStrictEqual(s.settings.fx, { USD: 0.9 });
+});

@@ -3,7 +3,6 @@
   'use strict';
   const { esc } = UI;
   const LOCALES = [['fr-BE', 'Belgium (French)'], ['nl-BE', 'Belgium (Dutch)'], ['en-GB', 'English'], ['es-ES', 'Spain'], ['it-IT', 'Italy'], ['de-DE', 'Germany'], ['fr-FR', 'France']];
-  const CURRENCIES = [['EUR', 'Euro (€)'], ['USD', 'US dollar ($)'], ['GBP', 'Pound (£)'], ['CHF', 'Swiss franc (CHF)']];
   const opt = (list, v) => list.map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
   function render(root) {
@@ -13,7 +12,7 @@
       <section class="card"><h2>You</h2><div class="form-grid">
         <div class="field"><label for="s-name">Your name or business name</label><input id="s-name" data-s="name" value="${esc(st.name)}"></div>
         <div class="field"><label for="s-locale">Number and date format</label><select id="s-locale" data-s="locale">${opt(LOCALES, st.locale)}</select></div>
-        <div class="field"><label for="s-cur">Currency</label><select id="s-cur" data-s="currency">${opt(CURRENCIES, st.currency)}</select></div>
+        <div class="field"><label>Currency</label><p class="muted">All figures are in euros. An invoice or expense in another currency keeps its own amount and is converted at the rate you enter on it.</p></div>
       </div></section>
 
       <section class="card"><h2>VAT</h2><div class="form-grid">
@@ -75,9 +74,10 @@
           Object.assign(S, fresh); App.save(); App.render();
         } catch (err) { alert('Could not restore: ' + err.message); }
       } else if (d.act === 'csv') {
-        const rows = [['type', 'date', 'party', 'description', 'category', 'amount_excl_vat', 'vat_rate', 'deductible_pct', 'paid'],
-          ...S.income.map(x => ['income', x.date, x.client, x.description, '', x.amount, x.vat, '', x.paid ? 'yes' : 'no']),
-          ...S.expenses.map(x => ['expense', x.date, x.supplier, x.description, x.category, x.amount, x.vat, x.deductiblePct, ''])];
+        const cur = x => x.currency || 'EUR', inCur = x => (cur(x) === 'EUR' ? x.amount : x.amountCur);
+        const rows = [['type', 'date', 'party', 'description', 'category', 'amount_excl_vat_eur', 'vat_treatment', 'vat_rate', 'deductible_pct', 'paid', 'currency', 'amount_in_currency', 'eur_per_unit', 'hours', 'rate_per_hour'],
+          ...S.income.map(x => ['income', x.date, x.client, x.description, '', x.amount, x.vatRule || 'domestic', x.vat, '', x.paid ? 'yes' : 'no', cur(x), inCur(x), x.fx || 1, x.hours || '', x.hourlyRate || '']),
+          ...S.expenses.map(x => ['expense', x.date, x.supplier, x.description, x.category, x.amount, '', x.vat, x.deductiblePct, '', cur(x), inCur(x), x.fx || 1, '', ''])];
         UI.download(`accounting-${UI.today()}.csv`, UI.csv(rows), 'text/csv');
       } else if (d.act === 'clear-demo' && confirm('Remove all demo invoices and expenses?')) { S.income = []; S.expenses = []; S.demo = false; App.save(); App.render(); }
       else if (d.act === 'reset' && confirm('Erase all invoices, expenses, scenarios and settings in this browser? Download a backup first if you may need them.')) {

@@ -139,6 +139,10 @@ tr.click:hover td, tr.current td { background: color-mix(in srgb, var(--accent) 
 .pill.official { background: var(--accent); color: var(--on-accent); }
 .pill.provider { background: var(--s-social); color: #fff; }
 .pill.secondary { background: var(--s-fees); color: var(--ink); }
+.entries td .sub { font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.form-preview { background: var(--panel); border-radius: 10px; padding: 10px 14px; font-size: 15px; }
+.form-preview .muted { font-size: 13px; margin-top: 4px; }
+input.locked { color: var(--muted); background: var(--panel); }
 .regimes { margin: 16px 0; }
 .regime + .regime { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 .regime-row { display: flex; align-items: center; gap: 8px; }

@@ -58,10 +58,30 @@
     return s;
   }
 
+  /**
+   * Turn an entry form's values into a stored entry. `amount` is always in EUR and is what every calculation uses;
+   * the amount in the entry's own currency (`amountCur`), the rate (`fx`, EUR per unit) and hours × rate per hour are kept.
+   */
+  function finishEntry(e, kind) {
+    const r2 = n => Math.round((+n || 0) * 100) / 100;
+    e.currency = e.currency || 'EUR';
+    e.fx = e.currency === 'EUR' ? 1 : +e.fx || 0;
+    if (kind === 'income' && +e.hours > 0 && +e.hourlyRate > 0) e.amountCur = r2(e.hours * e.hourlyRate);
+    e.amountCur = r2(e.amountCur);
+    e.amount = r2(e.amountCur * e.fx);
+    if (kind === 'income') {
+      if (!e.vatRule) e.vatRule = 'domestic';
+      if (e.vatRule !== 'domestic') e.vat = 0;
+    }
+    return e;
+  }
+
   /** Fill in anything missing (new presets, settings, categories). Never drops user data. */
   function repair(s, today) {
     const base = fresh(today);
     s.settings = Object.assign(settings(), s.settings || {});
+    s.settings.currency = 'EUR';                       // every calculation is in euros; entries carry their own currency
+    if (!s.settings.fx || typeof s.settings.fx !== 'object') s.settings.fx = {};
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
@@ -89,5 +109,5 @@
     return repair(s, today);
   }
 
-  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load };
+  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry };
 });
