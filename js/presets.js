@@ -30,11 +30,37 @@
     es_irpf: { t: 'Wolters Kluwer: IRPF 2026 brackets', u: 'https://www.wolterskluwer.com/es-es/expert-insights/tramos-retenciones-irpf-2026-novedades', k: 'secondary' },
     es_auton: { t: 'Hacienda: regional taxation measures 2026', u: 'https://www.hacienda.gob.es/sgfal/financiacionterritorial/autonomica/capitulo-i-tributacion-autonomica-2026.pdf', k: 'official' },
     es_is: { t: 'AEAT: corporate tax rates', u: 'https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-sociedades-2025/principales-novedades-impuesto-sobre-sociedades-2025/tipos-gravamen.html', k: 'official' },
-    es_savings: { t: 'Guía Fiscal: 2026 savings scale', u: 'https://guiafiscal.es/irpf/tramos-irpf/', k: 'secondary' }
+    es_savings: { t: 'Guía Fiscal: 2026 savings scale', u: 'https://guiafiscal.es/irpf/tramos-irpf/', k: 'secondary' },
+    es_lirpf: { t: 'BOE: Ley 35/2006 del IRPF (art. 19, 20 and 93, special regime for people moving to Spain)', u: 'https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764', k: 'official' },
+    es_cot: { t: 'Wolters Kluwer: 2026 contribution bases and rates (employees)', u: 'https://www.wolterskluwer.com/es-es/expert-insights/bases-cotizacion-2026', k: 'secondary' },
+    es_solid: { t: 'BBVA: 2026 solidarity contribution above the maximum base', u: 'https://www.bbvamijubilacion.es/blog/cuota-de-solidaridad-2026-tramos-salariales-de-cotizacion-por-encima-de-la-base-maxima-y-tipos-aplicados/', k: 'secondary' },
+    be_onss: { t: 'NSSO: worker contributions, incl. the special social security contribution', u: 'https://www.socialsecurity.be/employer/instructions/dmfa/fr/latest/instructions/socialsecuritycontributions/contributions/workercontributions.html', k: 'official' },
+    be_employer: { t: 'Securex: basic employer contributions', u: 'https://www.securex.be/fr/lex4you/employeur/themes/remunerer/charges-salariales-les-cotisations-de-securite-sociale-(onss)/les-cotisations-patronales-de-base', k: 'secondary' },
+    be_expat_fin: { t: 'FPS Finance: inpatriate taxpayers and researchers (conditions, application forms)', u: 'https://fin.belgium.be/fr/particuliers/international/habiter-travailler-belgique-etranger/chercheurs-contribuables-impatries', k: 'official' },
+    es_149: { t: 'AEAT: form 149, opting for the special regime for people moving to Spain', u: 'https://sede.agenciatributaria.gob.es/Sede/en_gb/irpf/tengo-que-presentar-declaracion/regimen-fiscal-aplicable-trabajadores-desplazados/modelo-149.html', k: 'official' },
+    it_impatriati_remote: { t: 'Diritto.it: tax authority rulings on the regime when working remotely for a foreign employer', u: 'https://www.diritto.it/regime-impatriati-risposte-smart-working-estero/', k: 'secondary' },
+    be_expat: { t: 'KPMG: enhanced Belgian regime for inbound taxpayers (35 %, 70 000 €)', u: 'https://kpmg.com/be/en/home/insights/2026/01/ppl-enhanced-tax-regime-for-inbound-taxpayers-and-researchers-belgium.html', k: 'secondary' },
+    eor_rippling: { t: 'Rippling: pricing (employer of record is quoted per employee)', u: 'https://www.rippling.com/pricing', k: 'provider' },
+    eor_price: { t: 'Atlas HXM: Rippling EOR estimated at $499–599 per employee per month', u: 'https://www.atlashxm.com/resources/Riplling-eor-pricing-vs-Atlas', k: 'secondary' },
+    it_tuir: { t: 'Normattiva: TUIR, DPR 917/1986 (art. 11 scale, art. 13 tax credits, art. 77 IRES)', u: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1986-12-22;917', k: 'official' },
+    it_irpef: { t: 'Eutekne: 2026 budget law cuts the second IRPEF rate to 33 %', u: 'https://www.ecnews.it/lavoro/news-del-giorno/legge-bilancio-2026-revisione-aliquote-irpef/', k: 'secondary' },
+    it_detr: { t: 'Informazione Fiscale: 2026 tax credits for employees', u: 'https://www.informazionefiscale.it/detrazioni-lavoro-dipendente-importo-calcolo', k: 'secondary' },
+    it_cuneo: { t: 'QuiFinanza: 2026 tax wedge cut for employees (bonus up to 20 000 €, credit up to 40 000 €)', u: 'https://quifinanza.it/fisco-tasse/detrazioni-lavoro-dipendente-2026/994902/', k: 'secondary' },
+    it_inps_emp: { t: 'Informazione Fiscale: 2026 INPS contributions for employees', u: 'https://www.informazionefiscale.it/contributi-INPS-2026-dipendenti-istruzioni-calcolo-importo', k: 'secondary' },
+    it_gs: { t: 'INPS: Gestione Separata contribution rates for 2026 (circular 8/2026)', u: 'https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2026.02.gestione-separata-le-aliquote-contributive-per-il-2026.html', k: 'official' },
+    it_gs_values: { t: 'Assolombarda: Gestione Separata 2026 values (maximum 122 295 €)', u: 'https://www.assolombarda.it/servizi/lavoro-e-previdenza/informazioni/gestione-separata-inps-valori-annui-2026', k: 'secondary' },
+    it_forf_law: { t: 'Normattiva: Law 190/2014, art. 1 par. 54–89 (flat-rate regime)', u: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2014-12-23;190', k: 'official' },
+    it_forf: { t: 'Diritto.it: flat-rate regime 2026, limits and requirements', u: 'https://www.diritto.it/guida-regime-forfettario-2026-requisiti-limiti-novi/', k: 'secondary' },
+    it_impatriati: { t: 'Normattiva: Legislative Decree 209/2023, art. 5 (people moving to Italy)', u: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-12-27;209', k: 'official' },
+    it_irap: { t: 'Normattiva: Legislative Decree 446/1997 (IRAP)', u: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:1997-12-15;446', k: 'official' },
+    it_div: { t: 'Normattiva: DPR 600/1973, art. 27 (26 % withholding on dividends)', u: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:1973-09-29;600', k: 'official' }
   };
 
   // ---------- builders ----------
   const V = (key, label, value, unit) => ({ key, label, value, unit: unit || '€' });
+  const yesno = (key, label, value) => ({ key, label, value: value || 0, unit: 'yesno' });
+  /** An optional special regime: a yes/no value, off by default, shown with its requirements and sources. */
+  const regime = (key, label, o) => Object.assign(yesno(key, label), o);
   const line = (effect, key, label, bucket, calc, extra) => Object.assign({ key, label, effect, bucket, calc }, extra || {});
   const add = (...a) => line('add', ...a);
   const sub = (...a) => line('subtract', ...a);
@@ -72,6 +98,49 @@
     sub('irpf_regional', 'IRPF, regional scale', 'tax', scale(base, ES_REGION, { allowance: 'family_minimum', stackOn: 'other_income' }), { sources: ['es_auton'], note: 'Art. 74 Ley 35/2006. Your region sets this half: edit the brackets to match it.' })
   ];
 
+  // Shared Italian rules
+  const IT_IRPEF = [[28000, 23], [50000, 33], [null, 43]];
+  const IT_PERSONAL = () => [
+    V('regional', 'Regional surcharge (addizionale regionale)', 1.73, '%'), V('municipal', 'Municipal surcharge (addizionale comunale)', 0.8, '%'),
+    V('other_income', 'Other taxable income this year', 0)
+  ];
+  const IT_EMPLOYEE_CREDIT = 'if(total_income <= 15000, 1955, if(total_income <= 28000, 1910 + 1190 * (28000 - total_income) / 13000, if(total_income <= 50000, 1910 * (50000 - total_income) / 22000, 0))) + if(and(total_income > 25000, total_income <= 35000), 65, 0)';
+  const IT_SELF_CREDIT = 'if(total_income <= 5500, 1265, if(total_income <= 28000, 500 + 765 * (28000 - total_income) / 22500, if(total_income <= 50000, 500 * (50000 - total_income) / 22000, 0)))';
+  const itImpatriati = () => [
+    regime('impatriati', 'Regime for people moving to Italy (impatriati)', {
+      note: 'For five years, 50 % of the income from your work in Italy is exempt (60 % with a minor child, or a child born or adopted in the period), on up to 600 000 € a year.',
+      requires: [
+        'You were not tax-resident in Italy in the 3 years before the move: 6 years if you go on working for an employer (or its group) you already worked for abroad, 7 if you had also worked for it in Italy before. With an EOR, ask an adviser whether your earlier work for the foreign company counts.',
+        'You become tax-resident in Italy and do most of your work in Italy.',
+        'You stay resident in Italy for at least 4 years; if you leave earlier, the tax saved is clawed back with interest.',
+        'You are highly qualified or specialised (degree-level qualification or equivalent experience).',
+        'The exemption covers at most 600 000 € of this income a year. Not available with the flat-rate regime.'
+      ],
+      sources: ['it_impatriati', 'it_impatriati_remote']
+    }),
+    V('impatriati_pct', 'Part of the income exempt (60 % with a minor child)', 50, '%'), V('impatriati_cap', 'Income the exemption applies to, at most', 600000)
+  ];
+  const itImpatriatiLine = base => info('impatriati_exempt', 'Exempt under the regime for people moving to Italy', fx(`if(impatriati, min(max(${base}, 0), impatriati_cap) * impatriati_pct / 100, 0)`),
+    { hideZero: true, sources: ['it_impatriati'], note: 'Art. 5 D.Lgs. 209/2023: for five years, if you were not resident in Italy for the previous three, are highly qualified and stay at least four years.' });
+  const itIrpef = (base, credits, creditLines) => [
+    info('total_income', 'Total income for IRPEF', fx(`${base} + other_income`)),
+    ...creditLines,
+    info('irpef_gross', 'IRPEF before tax credits', scale(base, IT_IRPEF, { stackOn: 'other_income' }), { sources: ['it_tuir', 'it_irpef'], note: 'Art. 11 TUIR: 23 % up to 28 000 €, 33 % up to 50 000 € (2026 budget law), 43 % above.' }),
+    sub('irpef', 'IRPEF (income tax) after tax credits', 'tax', fx(`max(irpef_gross - (${credits}), 0)`), { sources: ['it_tuir'] }),
+    sub('surcharges', 'Regional and municipal surcharges', 'tax', fx(`if(irpef > 0, (${base}) * (regional + municipal) / 100, 0)`), { hideZero: true, note: 'Your region and municipality set these rates (regions use their own brackets, about 1.23–3.33 %); edit them to match where you live.' })
+  ];
+
+  // Employed through an employer of record (EOR): a foreign company pays the EOR, the EOR's local entity employs you.
+  const EOR_VALUES = () => [
+    V('contract_gross', 'Gross salary in your contract (0 = work it out from your income entries)', 0),
+    V('eor_fee_month', 'EOR fee per month, in € (Rippling quotes about $499–599)', 520)
+  ];
+  const eorBudget = extra => add('budget', 'What the company spends on you', 'income', fx(`if(contract_gross > 0, contract_gross + employer_costs + eor_fee${extra || ''}, income)`),
+    { note: 'By default, your income entries: what the company would pay if you invoiced it yourself. With a contract gross salary, that salary plus the employer costs and the EOR fee.' });
+  const eorFee = () => sub('eor_fee', 'EOR fee (paid by the company to Rippling)', 'fees', { type: 'fixed', amount: 'eor_fee_month', per: 'month' },
+    { sources: ['eor_rippling', 'eor_price'], note: 'Billed to the US company, not taken from your pay. It is here so the scenario compares with invoicing the same budget yourself; set it to 0 to see only the payroll.' });
+  const EOR_NOTE = ' The US company signs with Rippling; Rippling\'s local entity (or partner) is your legal employer, with a local contract, local payroll and local social security. Income tax is withheld each month and you file a tax return where you live. You owe no US tax on it unless you are a US citizen or green-card holder.';
+
   const PRESETS = [
     {
       id: 'be-smart', group: 'Belgium', name: 'Smart (Belgium)',
@@ -106,7 +175,7 @@
       description: 'Self-employed as a main activity (indépendant à titre principal), single person.',
       values: [
         V('accountant', 'Accountant per year', 1500),
-        V('use_flat_rate', 'Use the flat-rate deduction instead of real expenses (1 = yes)', 0, ''), V('flat_cap', 'Flat-rate deduction cap', 5340),
+        yesno('use_flat_rate', 'Use the flat-rate deduction instead of real expenses'), V('flat_cap', 'Flat-rate deduction cap', 5340),
         V('soc_min_base', 'Minimum income base for social contributions', 17374.08), V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
         ...BE_PERSONAL()
       ],
@@ -159,7 +228,7 @@
       description: 'Self-employed in Spain, simplified direct estimation (estimación directa simplificada).',
       values: [
         V('gestoria', 'Gestoría (accountant) per year', 900), V('cuota_rate', 'RETA contribution rate', 31.5, '%'), V('ss_generic_pct', 'Generic deduction for the RETA band', 7, '%'),
-        V('tarifa_plana', 'Tarifa plana, new autónomo (1 = yes)', 0, ''), V('flat_fee_monthly', 'Tarifa plana per month', 88.64),
+        yesno('tarifa_plana', 'Tarifa plana, new autónomo'), V('flat_fee_monthly', 'Tarifa plana per month', 88.64),
         V('difficult_pct', 'Hard-to-justify expenses', 5, '%'), V('difficult_cap', 'Hard-to-justify cap', 2000),
         ...ES_PERSONAL()
       ],
@@ -185,7 +254,7 @@
       values: [
         V('director_pay', 'Administrator salary per year', 30000), V('gestoria', 'Gestoría (accountant) per year', 1800),
         V('admin_cuota_base', 'RETA base for company administrators (monthly)', 1000), V('cuota_rate', 'RETA contribution rate', 31.5, '%'),
-        V('company_pays_cuota', 'The company pays your RETA cuota (1 = yes)', 1, ''), V('work_expenses', 'Other deductible work expenses', 2000),
+        yesno('company_pays_cuota', 'The company pays your RETA cuota', 1), V('work_expenses', 'Other deductible work expenses', 2000),
         V('payout_pct', 'Profit paid out as dividends', 100, '%'), V('company_year', 'Financial year of the company', 3, ''),
         V('new_company_rate', 'Corporate tax, new company', 15, '%'), V('new_company_years', 'New-company rate applies for years', 2, ''),
         ...ES_PERSONAL()
@@ -208,6 +277,203 @@
         esFamily(),
         info('salary_base', 'Taxable salary', fx('max(director_pay - cuota_personal - work_expenses, 0)')),
         ...esIrpf('salary_base'),
+        keep()
+      ]
+    },
+    {
+      id: 'it-forfettario', group: 'Italy', name: 'Partita IVA, flat-rate regime (Italy)',
+      description: 'Self-employed professional under the regime forfettario: no VAT charged, taxed on a fixed share of revenue at 15 % (5 % for a new activity), up to 85 000 € of revenue a year. INPS Gestione Separata.',
+      values: [
+        V('coefficient', 'Profitability coefficient for your ATECO code (78 % for most professionals)', 78, '%'),
+        V('tax_rate', 'Substitute tax', 15, '%'),
+        regime('startup', 'Start-up rate for a new activity (5 %)', {
+          note: 'The substitute tax is 5 % instead of 15 % for the first five years of the activity.',
+          requires: [
+            'You did not carry on a business, profession or craft in the 3 years before starting, even as a partner.',
+            'The new activity does not simply continue a job you had before as an employee or self-employed person (a compulsory traineeship for a profession does not count).',
+            'If you take over someone else\'s business, its revenue in the previous year was within the limit of the regime.'
+          ],
+          sources: ['it_forf_law', 'it_forf']
+        }),
+        V('startup_rate', 'Start-up rate', 5, '%'),
+        V('inps_rate', 'INPS Gestione Separata rate', 26.07, '%'), V('inps_cap', 'INPS maximum income base', 122295),
+        V('limit', 'Revenue limit for the regime', 85000),
+        V('commercialista', 'Accountant (commercialista) per year', 1000), V('stamp_duty', 'Stamp duty on invoices (2 € each)', 24)
+      ],
+      lines: [
+        invoiced(),
+        info('within_limit', 'Revenue within the limit of the regime', fx('invoiced <= limit'), { display: 'yesno', sources: ['it_forf_law', 'it_forf'], note: 'Between 85 000 € and 100 000 € you leave the regime the next year; above 100 000 € you leave it at once and the year is taxed under the ordinary rules (see Partita IVA, ordinary regime).' }),
+        info('flat_income', 'Taxable income: revenue × coefficient', fx('invoiced * coefficient / 100'), { sources: ['it_forf_law'], note: 'Art. 1 par. 64 L. 190/2014. Real expenses are not deducted: the coefficient stands in for them.' }),
+        sub('inps', 'INPS Gestione Separata', 'social', pct('inps_rate', 'flat_income', { maxBase: 'inps_cap' }), { sources: ['it_gs', 'it_gs_values'], note: 'Craftsmen and traders pay into the Gestione Artigiani e Commercianti instead (about 24 % with a fixed minimum, which flat-rate taxpayers can cut by 35 %).' }),
+        sub('substitute_tax', 'Substitute tax (imposta sostitutiva)', 'tax', pct('if(startup, startup_rate, tax_rate)', 'max(flat_income - inps, 0)'), { sources: ['it_forf_law', 'it_forf'], note: 'Replaces IRPEF and the regional and municipal surcharges. The INPS contributions you pay are deducted first.' }),
+        sub('real_expenses', 'Your expenses (not deductible in this regime)', 'expenses', data('expenses'), { hideZero: true }),
+        sub('commercialista_fee', 'Accountant (commercialista)', 'fees', fixed('commercialista')),
+        sub('stamp', 'Stamp duty on invoices', 'fees', fixed('stamp_duty'), { hideZero: true, note: '2 € on each invoice above 77.47 € without VAT.' }),
+        keep()
+      ]
+    },
+    {
+      id: 'it-ordinario', group: 'Italy', name: 'Partita IVA, ordinary regime (Italy)',
+      description: 'Self-employed professional under the ordinary regime: real expenses, INPS Gestione Separata, progressive IRPEF with the tax credit for the self-employed, regional and municipal surcharges. No IRAP for individuals since 2022.',
+      values: [
+        V('commercialista', 'Accountant (commercialista) per year', 2000),
+        V('inps_rate', 'INPS Gestione Separata rate', 26.07, '%'), V('inps_cap', 'INPS maximum income base', 122295),
+        ...itImpatriati(), ...IT_PERSONAL()
+      ],
+      lines: [
+        invoiced(),
+        sub('prof_expenses', 'Professional expenses (deductible part)', 'expenses', data('expenses', 'deductible'), { sources: ['it_tuir'], note: 'Art. 54 TUIR.' }),
+        sub('commercialista_fee', 'Accountant (commercialista)', 'fees', fixed('commercialista')),
+        subtotal('prof_income', 'Professional income'),
+        sub('inps', 'INPS Gestione Separata', 'social', pct('inps_rate', 'max(prof_income, 0)', { maxBase: 'inps_cap' }), { sources: ['it_gs', 'it_gs_values'] }),
+        itImpatriatiLine('prof_income - inps'),
+        info('taxable', 'Taxable income', fx('max(prof_income - inps - impatriati_exempt, 0)'), { note: 'INPS contributions are deductible (art. 10 TUIR).' }),
+        ...itIrpef('taxable', 'self_credit', [
+          info('self_credit', 'Tax credit for the self-employed', fx(IT_SELF_CREDIT), { sources: ['it_tuir'], note: 'Art. 13 par. 5 TUIR. Clients that are businesses withhold 20 % of each invoice (ritenuta d\'acconto): an advance on this tax, not an extra cost.' })
+        ]),
+        nondeductible(),
+        keep()
+      ]
+    },
+    {
+      id: 'it-srl', group: 'Italy', name: 'Company SRL (Italy)',
+      description: 'One-person SRL that pays you a director fee and pays out the rest as dividends. IRES 24 %, IRAP 3.9 %, 26 % on dividends. If you also work in a commercial business of the company, INPS adds the Gestione Commercianti on top.',
+      values: [
+        V('director_pay', 'Director fee per year', 40000), V('commercialista', 'Accountant (commercialista) per year', 3500),
+        V('company_fixed', 'Chamber of commerce, certified e-mail, books and other fixed costs', 800),
+        V('payout_pct', 'Profit paid out as dividends', 100, '%'),
+        V('ires_rate', 'Corporate tax (IRES)', 24, '%'), V('irap_rate', 'Regional tax on production (IRAP)', 3.9, '%'),
+        V('gs_rate', 'INPS Gestione Separata rate for directors', 33.72, '%'), V('gs_company_share', 'Part paid by the company', 66.67, '%'), V('gs_cap', 'INPS maximum income base', 122295),
+        V('div_tax', 'Tax on dividends', 26, '%'),
+        ...IT_PERSONAL()
+      ],
+      lines: [
+        invoiced(),
+        sub('company_expenses', 'Expenses paid by the company', 'expenses', data('expenses')),
+        sub('commercialista_fee', 'Accountant (commercialista)', 'fees', fixed('commercialista')),
+        sub('company_costs', 'Fixed company costs', 'fees', fixed('company_fixed')),
+        sub('director_pay_out', 'Director fee (paid to you)', 'none', fixed('director_pay')),
+        sub('gs_company', 'INPS on your fee, company\'s two thirds', 'social', fx('min(director_pay, gs_cap) * gs_rate / 100 * gs_company_share / 100'), { sources: ['it_gs'], note: 'Directors pay into the Gestione Separata: two thirds by the company, one third by you.' }),
+        subtotal('company_profit', 'Company profit'),
+        sub('irap', 'IRAP', 'tax', fx('max(invoiced - company_expenses - commercialista_fee - company_costs, 0) * irap_rate / 100'), { sources: ['it_irap'], note: 'D.Lgs. 446/1997. The director fee and its contributions are not deductible for IRAP. Some regions use another rate.' }),
+        sub('ires', 'Corporate tax (IRES)', 'tax', pct('ires_rate', 'max(company_profit, 0)'), { sources: ['it_tuir'], note: 'Art. 77 TUIR. Ignores the small part of IRAP that is deductible.' }),
+        subtotal('after_tax', 'Profit after tax'),
+        sub('retained', 'Kept in the company', 'retained', fx('max(after_tax, 0) * (100 - payout_pct) / 100'), { hideZero: true }),
+        sub('dividend_tax', 'Tax on dividends', 'tax', fx('max(after_tax, 0) * payout_pct / 100 * div_tax / 100'), { sources: ['it_div'], note: 'Art. 27 DPR 600/1973: final 26 % withholding.' }),
+        add('director_pay_in', 'Director fee received', 'none', fixed('director_pay')),
+        sub('gs_personal', 'INPS on your fee, your third', 'social', fx('min(director_pay, gs_cap) * gs_rate / 100 * (100 - gs_company_share) / 100'), { sources: ['it_gs'] }),
+        info('taxable', 'Taxable fee', fx('director_pay - gs_personal'), { note: 'Taxed like a salary (art. 50 par. 1 c-bis TUIR).' }),
+        ...itIrpef('taxable', 'work_credit', [
+          info('work_credit', 'Tax credit for employment income', fx(IT_EMPLOYEE_CREDIT), { sources: ['it_tuir', 'it_detr'], note: 'Art. 13 par. 1 TUIR, which also covers director fees.' })
+        ]),
+        keep()
+      ]
+    },
+    {
+      id: 'eor-be', group: 'Employer of record', name: 'EOR employee, e.g. Rippling (Belgium)',
+      description: 'You work from Belgium for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' Belgian contracts usually include a 13th month and double holiday pay: count them in the gross salary.',
+      values: [
+        ...EOR_VALUES(),
+        V('employer_rate', 'Employer social contributions (25 % base, plus sector and insurance costs)', 27, '%'),
+        V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
+        V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
+        regime('expat_regime', 'Belgian regime for inpatriate taxpayers', {
+          note: 'For 5 years, renewable for 3: a tax-free cost allowance of up to 35 % of your pay; up to 30 % of the pay (at most 90 000 € a year) is also free of social contributions.',
+          requires: [
+            'You are recruited abroad to work in Belgium (or seconded by a foreign company of the same group). With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.',
+            'In the 60 months before you start, you were not resident in Belgium and did not live within 150 km of the Belgian border.',
+            'Your gross pay is at least 70 000 € a year (no minimum for researchers).',
+            'The employer applies to the FPS Finance within 3 months of your first day of work.'
+          ],
+          check: 'gross >= expat_min_pay', checkFail: 'Your gross pay is below the minimum of the regime, so it does not apply here.',
+          sources: ['be_expat_fin', 'be_expat']
+        }),
+        V('expat_tax_pct', 'Expat regime: tax-free part of the pay', 35, '%'),
+        V('expat_ss_pct', 'Expat regime: part free of social contributions', 30, '%'), V('expat_ss_cap', 'Expat regime: cap on the part free of social contributions', 90000),
+        V('expat_min_pay', 'Expat regime: minimum gross pay', 70000),
+        ...BE_PERSONAL()
+      ],
+      lines: [
+        eorBudget(),
+        eorFee(),
+        sub('employer_costs', 'Employer social contributions (paid by the company)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health.' }),
+        subtotal('gross', 'Gross salary'),
+        info('expat_ok', 'Expat regime applies', fx('and(expat_regime, gross >= expat_min_pay)'), { display: 'yesno', hideZero: true, sources: ['be_expat'], note: 'For people recruited abroad who did not live within 150 km of Belgium in the previous five years; the employer applies within three months. Paid as a cost allowance on top of the salary.' }),
+        info('ss_exempt', 'Expat allowance free of social contributions', fx('if(expat_ok, min(gross * expat_ss_pct / 100, expat_ss_cap), 0)'), { hideZero: true, sources: ['be_expat'] }),
+        info('tax_exempt', 'Expat allowance free of income tax', fx('if(expat_ok, gross * expat_tax_pct / 100, 0)'), { hideZero: true, sources: ['be_expat'] }),
+        sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
+        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
+        beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
+        sub('special_soc', 'Special social security contribution', 'social', scale('gross - employee_soc', [[18592.02, 0], [21070.96, 9], [60181.95, 1.3], [null, 0]], { cap: 731.28 }), { sources: ['be_onss'], note: 'Withheld monthly; the scale shown is for a single person. For a couple it depends on the household\'s income.' }),
+        keep()
+      ]
+    },
+    {
+      id: 'eor-es', group: 'Employer of record', name: 'EOR employee, e.g. Rippling (Spain)',
+      description: 'You work from Spain for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' If you move to Spain for this job, the Beckham law can tax the salary at a flat 24 %.',
+      values: [
+        ...EOR_VALUES(),
+        V('employer_rate', 'Employer social security (23.6 % + unemployment 5.5 % + MEI and others, incl. 1.5 % accident cover)', 32.15, '%'),
+        V('employee_rate', 'Employee social security (4.7 % + unemployment 1.55 % + MEI and training)', 6.5, '%'),
+        V('max_base', 'Maximum contribution base per year (5 101.20 € a month)', 61214.40),
+        V('solid_1', 'Solidarity contribution, first 10 % above the maximum base', 1.15, '%'), V('solid_2', 'Solidarity contribution, 10 % to 50 % above', 1.25, '%'), V('solid_3', 'Solidarity contribution, beyond 50 % above', 1.46, '%'),
+        V('solid_employer_share', 'Part of the solidarity contribution paid by the employer', 83.33, '%'),
+        V('other_expenses', 'Fixed deduction for employment income', 2000),
+        regime('beckham', 'Beckham law: special regime for people moving to Spain', {
+          note: 'The year you become resident and the next five: 24 % on employment income up to 600 000 €, 47 % above, with no personal minimum or deductions. You are taxed like a non-resident, so most foreign income other than your salary is not taxed in Spain.',
+          requires: [
+            'You were not tax-resident in Spain in any of the 5 years before the year you move.',
+            'You move to Spain for work: an employment contract with a Spanish employer (an EOR\'s Spanish entity is one), remote work for a foreign company under the international teleworker visa, or as a director of a Spanish company.',
+            'You earn no income through a permanent establishment in Spain (no self-employed activity).',
+            'You opt in with form 149 within 6 months of registering with Spanish Social Security.'
+          ],
+          sources: ['es_lirpf', 'es_149']
+        }),
+        V('beckham_rate', 'Beckham law rate', 24, '%'), V('beckham_cap', 'Beckham law rate applies up to', 600000), V('beckham_top', 'Beckham law rate above that', 47, '%'),
+        ...ES_PERSONAL()
+      ],
+      lines: [
+        eorBudget(),
+        eorFee(),
+        sub('employer_costs', 'Employer social security (paid by the company)', 'social', fx('min(gross, max_base) * employer_rate / 100 + solidarity * solid_employer_share / 100'), { sources: ['es_cot', 'es_orden'], note: 'On pay up to the maximum base, plus the employer\'s part of the solidarity contribution.' }),
+        subtotal('gross', 'Gross salary'),
+        info('solidarity', 'Solidarity contribution on pay above the maximum base (total)', fx('max(min(gross, max_base * 1.1) - max_base, 0) * solid_1 / 100 + max(min(gross, max_base * 1.5) - max_base * 1.1, 0) * solid_2 / 100 + max(gross - max_base * 1.5, 0) * solid_3 / 100'), { hideZero: true, sources: ['es_solid'] }),
+        sub('employee_soc', 'Employee social security', 'social', fx('min(gross, max_base) * employee_rate / 100 + solidarity * (100 - solid_employer_share) / 100'), { sources: ['es_cot', 'es_orden'] }),
+        info('work_reduction', 'Reduction for low employment income', fx('if(beckham, 0, if(gross - employee_soc <= 14852, 7302, if(gross - employee_soc <= 17673.52, 7302 - 1.75 * (gross - employee_soc - 14852), if(gross - employee_soc <= 19747.5, 2364.34 - 1.14 * (gross - employee_soc - 17673.52), 0))))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 20 Ley 35/2006.' }),
+        info('tax_base', 'Taxable base', fx('if(beckham, 0, max(gross - employee_soc - other_expenses - work_reduction, 0))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 19 Ley 35/2006: social security and a flat 2 000 € are deducted.' }),
+        esFamily(),
+        ...esIrpf('tax_base').map(l => Object.assign(l, { hideZero: true })),
+        sub('beckham_tax', 'Tax under the Beckham law', 'tax', fx('if(beckham, min(gross, beckham_cap) * beckham_rate / 100 + max(gross - beckham_cap, 0) * beckham_top / 100, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 93 Ley 35/2006: the year you become resident and the next five, if you were not resident in Spain in the previous five years. Apply within six months of registering with Social Security. No personal minimum or deductions.' }),
+        keep()
+      ]
+    },
+    {
+      id: 'eor-it', group: 'Employer of record', name: 'EOR employee, e.g. Rippling (Italy)',
+      description: 'You work from Italy for a foreign (e.g. US) company that hires you through an employer of record.' + EOR_NOTE + ' The gross salary (RAL) includes the 13th and, in some contracts, 14th month.',
+      values: [
+        ...EOR_VALUES(),
+        V('employer_rate', 'Employer INPS and INAIL contributions (office job)', 30, '%'),
+        V('tfr_pct', 'Severance pay set aside each year (TFR)', 6.91, '%'),
+        V('employee_rate', 'Employee INPS contributions', 9.19, '%'),
+        V('extra_rate', 'Extra employee contribution above the threshold', 1, '%'), V('extra_threshold', 'Threshold for the extra contribution', 56224),
+        V('contrib_cap', 'Maximum contribution base (if you started working after 1995)', 122295),
+        ...itImpatriati(), ...IT_PERSONAL()
+      ],
+      lines: [
+        eorBudget(' + tfr'),
+        eorFee(),
+        sub('employer_costs', 'Employer contributions (paid by the company)', 'social', pct('employer_rate', 'gross')),
+        sub('tfr', 'Severance pay set aside (TFR), paid to you when you leave', 'retained', pct('tfr_pct', 'gross'), { note: 'Gross ÷ 13.5, less 0.5 % paid to INPS (art. 2120 Civil Code). Taxed separately when paid out.' }),
+        subtotal('gross', 'Gross salary (RAL)'),
+        sub('employee_soc', 'Employee INPS contributions', 'social', fx('min(gross, contrib_cap) * employee_rate / 100 + max(min(gross, contrib_cap) - extra_threshold, 0) * extra_rate / 100'), { sources: ['it_inps_emp'] }),
+        info('employment_income', 'Employment income after contributions', fx('gross - employee_soc')),
+        itImpatriatiLine('employment_income'),
+        info('taxable', 'Taxable salary', fx('employment_income - impatriati_exempt')),
+        ...itIrpef('taxable', 'work_credit + cuneo_credit', [
+          info('work_credit', 'Tax credit for employees', fx(IT_EMPLOYEE_CREDIT), { sources: ['it_tuir', 'it_detr'], note: 'Art. 13 par. 1 TUIR.' }),
+          info('cuneo_credit', 'Extra tax credit for employees (20 000–40 000 €)', fx('if(and(total_income > 20000, total_income <= 32000), 1000, if(and(total_income > 32000, total_income < 40000), 1000 * (40000 - total_income) / 8000, 0))'), { hideZero: true, sources: ['it_cuneo'], note: 'Tax wedge cut, L. 207/2024.' })
+        ]),
+        add('cuneo_bonus', 'Tax-free bonus for low pay', 'tax', fx('if(total_income <= 20000, employment_income * if(total_income <= 8500, 7.1, if(total_income <= 15000, 5.3, 4.8)) / 100, 0)'), { hideZero: true, sources: ['it_cuneo'], note: 'Tax wedge cut, L. 207/2024: a share of the pay added to your salary, for total income up to 20 000 €.' }),
         keep()
       ]
     },

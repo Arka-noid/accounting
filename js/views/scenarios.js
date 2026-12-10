@@ -5,7 +5,7 @@
 
   const TYPES = [['data', 'From your books'], ['fixed', 'Fixed amount'], ['percent', 'Percentage of an amount'], ['scale', 'Tax scale (brackets)'], ['band', 'Lookup table (bands)'], ['formula', 'Formula']];
   const EFFECTS = [['add', 'Adds to the total'], ['subtract', 'Subtracts from the total'], ['subtotal', 'Subtotal (shows the total so far)'], ['info', 'Information only']];
-  const UNITS = [['€', 'Amount'], ['%', '%'], ['×', '×'], ['', 'Number']];
+  const UNITS = [['€', 'Amount'], ['%', '%'], ['×', '×'], ['', 'Number'], ['yesno', 'Yes / no']];
   const typeOf = l => (l.calc && l.calc.type === 'scale' && l.calc.mode === 'band' ? 'band' : (l.calc && l.calc.type) || 'fixed');
   const newCalc = (type, old) => {
     const base = old && old.base;
@@ -112,9 +112,11 @@
       <div id="r-errors">${errorsHtml(r)}</div>
 
       <section class="card"><h2>About</h2><div class="form-grid">
-        ${field('Name', `<input type="text" data-path="name" value="${esc(scn.name)}">`)}
+        ${field('Name', `<input type="text" data-path="name" value="${esc(scn.name)}">`, 'wide')}
         ${field('Description', `<textarea data-path="description" rows="2">${esc(scn.description || '')}</textarea>`, 'wide')}
       </div></section>
+
+      ${App.regimesHtml(scn, r)}
 
       <section class="card"><h2>Your values</h2>
         <p class="muted">Numbers you may want to change: rates, salaries, thresholds. Lines use them by their name.</p>
@@ -122,7 +124,7 @@
           <thead><tr><th>Value</th><th class="num">Amount</th><th>Unit</th><th>Name in formulas</th><th><span class="sr">Remove</span></th></tr></thead>
           <tbody>${scn.values.map((v, j) => `<tr>
             <td data-label="Value">${label(`values.${j}.label`, v.label, 'Label')}</td>
-            <td data-label="Amount"><input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}"></td>
+            <td data-label="Amount">${v.unit === 'yesno' ? `<input type="checkbox" data-yesno="values.${j}.value"${+v.value ? ' checked' : ''} aria-label="${esc(v.label)}">` : `<input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}">`}</td>
             <td data-label="Unit"><select data-path="values.${j}.unit" data-structural aria-label="Unit">${UNITS.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v.unit == null ? '€' : v.unit) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
             <td data-label="Name in formulas"><input type="text" class="mono" data-key="values.${j}" value="${esc(v.key)}" spellcheck="false" aria-label="Name in formulas"></td>
             <td class="row-end"><button type="button" class="icon" data-val-del="${j}" aria-label="Remove ${esc(v.label)}">✕</button></td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -155,6 +157,7 @@
       </section>
       `;
     bind(root, scn);
+    App.bindRegimes(root, scn);
     requestAnimationFrame(() => autosizeAll(root));
   }
 
@@ -198,6 +201,7 @@
     root.addEventListener('change', e => {
       const el = e.target;
       if (el.id === 'pick') { S.active = el.value; App.save(); App.render(); return; }
+      if ('yesno' in el.dataset) { setPath(scn, el.dataset.yesno, el.checked ? 1 : 0); changed(true); return; }
       if (el.dataset.key) {           // rename a value: update every formula that uses it
         const v = getPath(scn, el.dataset.key), want = UI.slug(el.value);
         if (want !== v.key) { const k = uniqueKey(scn, want); renameKey(scn, v.key, k); v.key = k; }

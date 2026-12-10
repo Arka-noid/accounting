@@ -54,7 +54,13 @@ Ready-made scenarios (2026 rules, each line cites its source):
 | Company SRL (Belgium) | Director pay plus dividends, 20 % / 25 % corporate tax, minimum director pay, VVPRbis |
 | Autónomo (Spain) | RETA cuota by income band, simplified direct estimation, state and regional IRPF |
 | Company SL (Spain) | Administrator salary plus dividends, micro-company corporate tax, savings scale |
+| Partita IVA, flat-rate regime (Italy) | Regime forfettario: 78 % coefficient, INPS Gestione Separata 26.07 %, 15 % (or 5 %) substitute tax, 85 000 € limit |
+| Partita IVA, ordinary regime (Italy) | Real expenses, INPS Gestione Separata, IRPEF 23 / 33 / 43 %, tax credit for the self-employed, regional and municipal surcharges |
+| Company SRL (Italy) | Director fee plus dividends: IRES 24 %, IRAP 3.9 %, Gestione Separata for directors, 26 % on dividends |
+| EOR employee, e.g. Rippling (Belgium, Spain, Italy) | A foreign company employs you through an employer of record. From the company's budget (your income entries, or a contract gross salary): the EOR fee, employer contributions, then local payroll. Optional special regimes: the Belgian inpatriate regime, Spain's Beckham law and Italy's regime for people moving to Italy |
 | Any country (generic) | Social contributions as a percentage, a tax scale and an allowance |
+
+Special tax regimes (expat regimes, the Italian 5 % start-up rate) are never applied by default. Each one is a checkbox in a *Special tax regimes* card on the dashboard and the Scenarios page, with what it changes, its requirements and links to the official texts. If a condition the app can check is not met (Belgium's 70 000 € minimum pay), the card says so and the regime is not applied.
 
 Edit any of them: a ready-made scenario shows *(edited)* and can be reset. **Duplicate** makes your own copy, **New scenario** starts from a blank one or a copy, and scenarios can be exported and imported as JSON.
 

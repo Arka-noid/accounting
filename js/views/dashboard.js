@@ -60,6 +60,7 @@
         <a class="btn" href="#scenarios">Edit scenarios</a>
       </div>
       ${scn.description ? `<p class="muted">${esc(scn.description)}</p>` : ''}
+      ${App.regimesHtml(scn, r)}
       ${r.errors.length ? `<div class="banner bad"><p>${r.errors.map(esc).join('<br>')}</p></div>` : ''}
       <div class="tiles">
         ${tile('You keep', money(r.net), money(r.net / 12) + ' per month · ' + (r.income ? percent(r.net / r.income) : '–') + ' of income', 'hero')}
@@ -83,6 +84,7 @@
       else if (b.dataset.act === 'dismiss') { S.notice = null; App.save(); App.render(); }
       else if (b.dataset.act === 'clear-demo' && confirm('Remove all demo invoices and expenses?')) { S.income = []; S.expenses = []; S.demo = false; App.save(); App.render(); }
     });
+    App.bindRegimes(root, scn);
     root.querySelector('#dashScenario').addEventListener('change', e => { S.active = e.target.value; App.save(); App.render(); });
   }
 

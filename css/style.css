@@ -139,6 +139,22 @@ tr.click:hover td, tr.current td { background: color-mix(in srgb, var(--accent) 
 .pill.official { background: var(--accent); color: var(--on-accent); }
 .pill.provider { background: var(--s-social); color: #fff; }
 .pill.secondary { background: var(--s-fees); color: var(--ink); }
+.regimes { margin: 16px 0; }
+.regime { border-top: 1px solid var(--line); padding: 14px 0 4px; }
+.regime:first-of-type { border-top: 0; padding-top: 4px; }
+.regime-toggle { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 16px; }
+.regime-toggle input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.regime-toggle > span { display: inline; }
+.regime-toggle b, .regime-toggle .muted { display: inline; }
+.regime.on .regime-toggle .muted { color: var(--ok); font-weight: 700; }
+.regime p { margin: 8px 0; }
+.regime h4 { margin: 12px 0 4px; font-size: 14px; }
+.regime ul { margin: 0; padding-left: 20px; }
+.regime li + li { margin-top: 4px; }
+.regime-src { font-size: 14px; overflow-wrap: anywhere; }
+.regime-src a { color: var(--ink); font-weight: 600; }
+.regime-src > div + div { margin-top: 4px; }
+.regime-warn { color: var(--warn); font-weight: 700; }
 .vat tfoot td { font-size: 16px; }
 details > summary { cursor: pointer; font-weight: 800; }
 details.card > summary h3 { display: inline; }

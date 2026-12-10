@@ -14,7 +14,7 @@ test('fresh state: demo year with every preset', () => {
   assert.strictEqual(a.income, 105600);
   assert.strictEqual(a.expenses, 5400);
   assert.strictEqual(a.unpaidCount, 2);
-  assert.deepStrictEqual(s.scenarios.map(x => x.id), ['be-smart', 'be-self', 'be-srl', 'es-autonomo', 'es-sl', 'generic']);
+  assert.deepStrictEqual(s.scenarios.map(x => x.id), ['be-smart', 'be-self', 'be-srl', 'es-autonomo', 'es-sl', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-be', 'eor-es', 'eor-it', 'generic']);
 });
 
 test('migration from the first version keeps invoices and expenses', () => {
@@ -34,7 +34,7 @@ test('migration from the first version keeps invoices and expenses', () => {
   assert.deepStrictEqual(s.expenses.map(x => [x.description, x.category, x.deductiblePct]), [['Rent share', 'Home office', 100], ['Laptop', 'Office & fixed costs', 50], ['Train', 'Project costs', 100]]);
   assert.ok(!s.demo);
   assert.match(s.notice, /2 edited or custom template/);
-  assert.strictEqual(s.scenarios.length, 6);
+  assert.strictEqual(s.scenarios.length, 12);
 });
 
 test('repair adds missing presets and settings without dropping data', () => {
@@ -42,7 +42,7 @@ test('repair adds missing presets and settings without dropping data', () => {
   assert.strictEqual(s.income.length, 1);
   assert.ok(s.income[0].id);
   assert.strictEqual(s.scenarios[0].id, 'mine');
-  assert.strictEqual(s.scenarios.length, 7);
+  assert.strictEqual(s.scenarios.length, 13);
   assert.strictEqual(s.active, 'mine');
   assert.ok(s.settings.categories.includes('Home office'));
 });

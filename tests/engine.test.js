@@ -163,3 +163,102 @@ test('Smart: reimbursed expenses are tax-free, others come out of your net', () 
   assert.strictEqual(line(r, 'not_reimbursed').value, 3600);
   near(line(r, 'gross').value, (105600 * 0.935 - 1800) / 1.55, 0.01);
 });
+
+// ---------- Italy ----------
+const small = Engine.aggregate({ income: [{ date: '2026-05-01', amount: 50000 }], expenses: [{ date: '2026-05-01', amount: 2000, category: 'Travel' }] }, { year: 2026 });
+const runOn = (id, a, values) => {
+  const s = JSON.parse(JSON.stringify(P[id]));
+  for (const [k, v] of Object.entries(values || {})) s.values.find(x => x.key === k).value = v;
+  return Engine.run(s, a);
+};
+
+test('Italy, flat-rate regime: 78 % of revenue, INPS 26.07 % deducted, 15 % or 5 % substitute tax', () => {
+  const r = runOn('it-forfettario', small);
+  assert.strictEqual(line(r, 'within_limit').value, 1);
+  near(line(r, 'flat_income').value, 39000, 0.01);
+  near(line(r, 'inps').value, 39000 * 0.2607, 0.01);
+  near(line(r, 'substitute_tax').value, (39000 - 39000 * 0.2607) * 0.15, 0.01);
+  near(r.net, 50000 - 39000 * 0.2607 - (39000 - 39000 * 0.2607) * 0.15 - 2000 - 1000 - 24, 0.01);
+  near(line(runOn('it-forfettario', small, { startup: 1 }), 'substitute_tax').value, (39000 - 39000 * 0.2607) * 0.05, 0.01);
+  assert.strictEqual(line(run('it-forfettario'), 'within_limit').value, 0);   // 105 600 € is above the 85 000 € limit
+});
+
+test('Italy: IRPEF 23 / 33 / 43 % and the tax credits of art. 13 TUIR', () => {
+  // Ordinary regime on 50 000 € - 2 000 € expenses - 2 000 € accountant = 46 000 €
+  const r = runOn('it-ordinario', small);
+  const taxable = 46000 * (1 - 0.2607);
+  near(line(r, 'taxable').value, taxable, 0.01);
+  near(line(r, 'irpef_gross').value, 28000 * 0.23 + (taxable - 28000) * 0.33, 0.01);
+  near(line(r, 'self_credit').value, 500 * (50000 - taxable) / 22000, 0.01);
+  near(line(r, 'surcharges').value, taxable * 0.0253, 0.01);
+  near(run('it-ordinario').net, 47344.82);
+  near(run('it-srl').net, 50561.33);
+  near(line(run('it-srl'), 'work_credit').value, 1910 * (50000 - 35504.45) / 22000, 0.01);
+});
+
+// ---------- employed through an employer of record ----------
+test('EOR, Belgium: employer contributions and the fee come out of the budget, then Belgian payroll', () => {
+  const r = run('eor-be');
+  const gross = (105600 - 12 * 520) / 1.27;
+  near(line(r, 'gross').value, gross, 0.01);
+  near(line(r, 'employee_soc').value, gross * 0.1307, 0.01);
+  assert.strictEqual(line(r, 'special_soc').value, 731.28);
+  near(r.net, 44126.41);
+  // A contract gross salary sets the budget instead of the income entries.
+  const c = run('eor-be', { contract_gross: 60000 });
+  near(line(c, 'gross').value, 60000, 0.01);
+  near(c.income, 60000 * 1.27 + 12 * 520, 0.01);
+  // Expat regime: 35 % free of income tax, 30 % free of social contributions.
+  const x = run('eor-be', { expat_regime: 1 });
+  const g = line(x, 'gross').value;
+  near(line(x, 'tax_exempt').value, g * 0.35, 0.01);
+  near(line(x, 'employee_soc').value, g * 0.7 * 0.1307, 0.01);
+  near(line(x, 'employer_costs').value, g * 0.7 * 0.27, 0.01);
+});
+
+test('EOR, Spain: capped social security, solidarity contribution, ordinary IRPF or the Beckham law', () => {
+  const r = run('eor-es');
+  const gross = line(r, 'gross').value, max = 61214.40;
+  const solidarity = (max * 0.1) * 0.0115 + (gross - max * 1.1) * 0.0125;
+  near(line(r, 'solidarity').value, solidarity, 0.01);
+  near(line(r, 'employer_costs').value, max * 0.3215 + solidarity * 0.8333, 0.01);
+  near(line(r, 'employee_soc').value, max * 0.065 + solidarity * 0.1667, 0.01);
+  near(r.net, 52566.04);
+  const b = run('eor-es', { beckham: 1 });
+  near(line(b, 'beckham_tax').value, line(b, 'gross').value * 0.24, 0.01);
+  assert.strictEqual(line(b, 'irpf_state').value, 0);
+  near(b.net, 56399.63);
+});
+
+test('EOR, Italy: TFR set aside, INPS, IRPEF with surcharges, the regime for people moving to Italy', () => {
+  const r = run('eor-it');
+  const gross = (105600 - 12 * 520) / (1 + 0.30 + 0.0691);
+  near(line(r, 'gross').value, gross, 0.01);
+  near(line(r, 'tfr').value, gross * 0.0691, 0.01);
+  near(r.buckets.retained, gross * 0.0691, 0.01);
+  near(line(r, 'employee_soc').value, gross * 0.0919 + (gross - 56224) * 0.01, 0.01);
+  near(r.net, 43608.72);
+  const x = run('eor-it', { impatriati: 1 });
+  near(line(x, 'impatriati_exempt').value, line(x, 'employment_income').value * 0.5, 0.01);
+  // Low pay: the tax-free bonus of the tax wedge cut
+  const low = runOn('eor-it', Engine.aggregate({ income: [{ date: '2026-01-01', amount: 30000 }] }, { year: 2026 }));
+  near(line(low, 'cuneo_bonus').value, line(low, 'employment_income').value * 0.048, 0.01);
+});
+
+test('special tax regimes are optional: off by default, with requirements and known sources', () => {
+  const found = [];
+  for (const p of Object.values(P)) for (const v of p.values) {
+    if (!Array.isArray(v.requires)) continue;
+    found.push(p.id + ':' + v.key);
+    assert.strictEqual(v.unit, 'yesno', v.key);
+    assert.strictEqual(v.value, 0, `${p.id}: ${v.key} must be off by default`);
+    assert.ok(v.requires.length >= 3 && v.note, v.key);
+    assert.ok(v.sources.length && v.sources.every(k => Presets.SOURCES[k]), v.key);
+    assert.ok(v.sources.some(k => Presets.SOURCES[k].k === 'official'), `${v.key} cites an official source`);
+  }
+  assert.deepStrictEqual(found.sort(), ['eor-be:expat_regime', 'eor-es:beckham', 'eor-it:impatriati', 'it-forfettario:startup', 'it-ordinario:impatriati']);
+  // The Belgian regime needs 70 000 € of gross pay: below that, ticking it changes nothing.
+  const low = run('eor-be', { contract_gross: 50000, expat_regime: 1 });
+  assert.strictEqual(line(low, 'expat_ok').value, 0);
+  near(low.net, run('eor-be', { contract_gross: 50000 }).net, 0.01);
+});

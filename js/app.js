@@ -4,7 +4,7 @@
   const { $, esc, money, number } = UI;
   const S = Store.load(localStorage, UI.today());
 
-  const BUCKETS = { income: 'Income', expenses: 'Expenses', social: 'Social contributions', tax: 'Taxes', fees: 'Fees', retained: 'Kept in the company', none: 'Neither (moves money)' };
+  const BUCKETS = { income: 'Income', expenses: 'Expenses', social: 'Social contributions', tax: 'Taxes', fees: 'Fees', retained: 'Kept in the company or set aside', none: 'Neither (moves money)' };
   const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
 
   // ---------- saving ----------
@@ -42,7 +42,7 @@
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(s);
     }
-    const order = ['My scenarios', 'Belgium', 'Spain', 'Other'];
+    const order = ['My scenarios', 'Belgium', 'Spain', 'Italy', 'Employer of record', 'Other'];
     return [...groups].sort((a, b) => (order.indexOf(a[0]) + 99) % 99 - (order.indexOf(b[0]) + 99) % 99)
       .map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(s => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}${s.edited ? ' (edited)' : ''}</option>`).join('')}</optgroup>`).join('');
   }
@@ -62,6 +62,33 @@
     }).filter(Boolean);
     return (l.note ? `<div>${esc(l.note)}</div>` : '') + links.map(x => `<div>${x}</div>`).join('');
   }
+  /** Optional special regimes: yes/no values that carry a list of requirements. Off unless ticked. */
+  const regimes = scn => (scn.values || []).map((v, j) => Object.assign({ j }, v)).filter(v => v.unit === 'yesno' && Array.isArray(v.requires));
+  function regimesHtml(scn, r) {
+    const list = regimes(scn);
+    if (!list.length) return '';
+    const vars = {};
+    for (const v of scn.values || []) if (v.key) vars[v.key] = +v.value || 0;
+    for (const l of r.lines) if (l.key) vars[l.key] = l.value;
+    const fails = v => { try { return !Engine.compile(v.check)(vars); } catch (e) { return false; } };
+    return `<section class="card regimes"><h3>Special tax regimes</h3>
+      <p class="muted">Not applied unless you tick them. Each one only applies if you meet all its conditions: check them with an adviser before relying on it.</p>
+      ${list.map(v => { const on = !!+v.value; return `<div class="regime${on ? ' on' : ''}">
+        <label class="regime-toggle"><input type="checkbox" data-regime="${v.j}"${on ? ' checked' : ''}><span><b>${esc(v.label)}</b> <span class="muted">${on ? 'applied' : 'not applied'}</span></span></label>
+        ${v.note ? `<p>${esc(v.note)}</p>` : ''}
+        ${on && v.check && fails(v) ? `<p class="regime-warn" role="status">${esc(v.checkFail || 'A condition of this regime is not met.')}</p>` : ''}
+        <h4>Requirements</h4><ul>${v.requires.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        ${(v.sources || []).length ? `<h4>References</h4><div class="regime-src">${sourcesHtml({ sources: v.sources })}</div>` : ''}
+      </div>`; }).join('')}</section>`;
+  }
+  function bindRegimes(root, scn) {
+    root.addEventListener('change', e => {
+      const el = e.target;
+      if (!el.dataset || el.dataset.regime == null) return;
+      scn.values[+el.dataset.regime].value = el.checked ? 1 : 0;
+      markEdited(scn); save(); render();
+    });
+  }
   const visibleLines = r => r.lines.filter(l => !(l.hideZero && Math.abs(l.value) < 0.005));
   function breakdownTable(r) {
     return `<div class="table-wrap"><table class="breakdown">
@@ -71,7 +98,7 @@
         <td class="num">${lineValue(l)}</td>
         <td class="src">${sourcesHtml(l)}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  const SEG = [['net', 'You keep'], ['social', 'Social contributions'], ['tax', 'Taxes'], ['fees', 'Fees'], ['expenses', 'Expenses'], ['retained', 'Kept in the company']];
+  const SEG = [['net', 'You keep'], ['social', 'Social contributions'], ['tax', 'Taxes'], ['fees', 'Fees'], ['expenses', 'Expenses'], ['retained', 'Kept in the company or set aside']];
   function splitBar(r) {
     const parts = Object.assign({ net: r.net }, r.buckets), total = r.income || 1;
     const segs = SEG.filter(([k]) => parts[k] > 0.5);
@@ -113,6 +140,6 @@
   window.addEventListener('resize', topH);
   $('#year').addEventListener('change', e => { S.year = +e.target.value; save(); render(); });
 
-  window.App = { S, save, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, BUCKETS, years };
+  window.App = { S, save, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, regimesHtml, bindRegimes, BUCKETS, years };
   render();
 })();
