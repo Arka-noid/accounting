@@ -83,6 +83,7 @@ test('repair: calculations are in EUR, and remembered exchange rates survive', (
   const s = Store.load(memory({ [Store.KEY]: JSON.stringify({ income: [], expenses: [], scenarios: [], settings: { currency: 'USD', fx: { USD: 0.9 } } }) }), '2026-12-10');
   assert.strictEqual(s.settings.currency, 'EUR');
   assert.deepStrictEqual(s.settings.fx, { USD: 0.9 });
+});
 
 test('repair: an unedited preset follows the updated one, an edited one is kept', () => {
   const Presets = require('../js/presets.js'), Store = require('../js/store.js');

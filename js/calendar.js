@@ -82,7 +82,7 @@
     'it-srl': { country: 'IT', label: 'Italy: company (SRL) and its director' },
     'it-employee': { country: 'IT', label: 'Italy: employee (employer of record)' }
   };
-  const PRESET_KIND = { 'be-self': 'be-self', 'be-smart': 'be-employee', 'eor-be': 'be-employee', 'be-srl': 'be-srl', 'es-autonomo': 'es-self', 'es-sl': 'es-sl', 'eor-es': 'es-employee', 'it-forfettario': 'it-forf', 'it-ordinario': 'it-ord', 'it-srl': 'it-srl', 'eor-it': 'it-employee' };
+  const PRESET_KIND = { 'be-self': 'be-self', 'be-self-side': 'be-self', 'be-employee': 'be-employee', 'be-smart': 'be-employee', 'eor-be': 'be-employee', 'be-srl': 'be-srl', 'es-autonomo': 'es-self', 'es-sl': 'es-sl', 'eor-es': 'es-employee', 'it-forfettario': 'it-forf', 'it-ordinario': 'it-ord', 'it-srl': 'it-srl', 'eor-it': 'it-employee' };
   /** The calendar a scenario follows: chosen on the scenario, else from its preset, else none. */
   const kindOf = scn => (scn && KINDS[scn.calendar] ? scn.calendar : scn && PRESET_KIND[scn.preset]) || null;
 

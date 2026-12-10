@@ -102,7 +102,7 @@ test('Italy, company: monthly F24 on the 16th, August moved to the 20th', () => 
 });
 
 test('every event has a date in the year, a known tag and a unique id', () => {
-  for (const id of ['be-self', 'be-srl', 'be-smart', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it']) {
+  for (const id of ['be-self', 'be-self-side', 'be-employee', 'be-srl', 'be-smart', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it']) {
     const { list } = setup(id);
     assert.ok(list.length, id);
     const ids = new Set();
