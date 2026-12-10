@@ -60,7 +60,7 @@ Ready-made scenarios (2026 rules, each line cites its source):
 | EOR employee, e.g. Rippling (Belgium, Spain, Italy) | A foreign company employs you through an employer of record. From the company's budget (your income entries, or a contract gross salary): the EOR fee, employer contributions, then local payroll. Optional special regimes: the Belgian inpatriate regime, Spain's Beckham law and Italy's regime for people moving to Italy |
 | Any country (generic) | Social contributions as a percentage, a tax scale and an allowance |
 
-Special tax regimes (expat regimes, the Italian 5 % start-up rate) are never applied by default. Each one is a checkbox in a *Special tax regimes* card on the dashboard and the Scenarios page, with what it changes, its requirements and links to the official texts. If a condition the app can check is not met (Belgium's 70 000 € minimum pay), the card says so and the regime is not applied.
+Special tax regimes (expat regimes, the Italian 5 % start-up rate) are never applied by default. Each one is a checkbox in a *Special tax regimes* card on the dashboard and the Scenarios page. Ticking it opens a pop-up with what it changes, its requirements and links to the official texts, where you confirm with *Apply*; the ⓘ button opens the same pop-up at any time. If a condition the app can check is not met (Belgium's 70 000 € minimum pay), the card says so and the regime is not applied.
 
 Edit any of them: a ready-made scenario shows *(edited)* and can be reset. **Duplicate** makes your own copy, **New scenario** starts from a blank one or a copy, and scenarios can be exported and imported as JSON.
 

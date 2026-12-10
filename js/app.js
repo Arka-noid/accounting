@@ -72,21 +72,48 @@
     for (const l of r.lines) if (l.key) vars[l.key] = l.value;
     const fails = v => { try { return !Engine.compile(v.check)(vars); } catch (e) { return false; } };
     return `<section class="card regimes"><h3>Special tax regimes</h3>
-      <p class="muted">Not applied unless you tick them. Each one only applies if you meet all its conditions: check them with an adviser before relying on it.</p>
       ${list.map(v => { const on = !!+v.value; return `<div class="regime${on ? ' on' : ''}">
-        <label class="regime-toggle"><input type="checkbox" data-regime="${v.j}"${on ? ' checked' : ''}><span><b>${esc(v.label)}</b> <span class="muted">${on ? 'applied' : 'not applied'}</span></span></label>
-        ${v.note ? `<p>${esc(v.note)}</p>` : ''}
+        <div class="regime-row"><label class="regime-toggle"><input type="checkbox" data-regime="${v.j}"${on ? ' checked' : ''}><span>${esc(v.label)}</span></label>
+          <button type="button" class="icon regime-info" data-regime-info="${v.j}" aria-label="Requirements and references: ${esc(v.label)}" title="Requirements and references">i</button></div>
         ${on && v.check && fails(v) ? `<p class="regime-warn" role="status">${esc(v.checkFail || 'A condition of this regime is not met.')}</p>` : ''}
-        <h4>Requirements</h4><ul>${v.requires.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${(v.sources || []).length ? `<h4>References</h4><div class="regime-src">${sourcesHtml({ sources: v.sources })}</div>` : ''}
       </div>`; }).join('')}</section>`;
   }
+  /** Pop-up with what a regime changes, its requirements and references. With ask, resolves true when the user applies it. */
+  function regimeDialog(v, ask) {
+    return new Promise(resolve => {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'modal regime-dialog';
+      dlg.setAttribute('aria-labelledby', 'regime-title');
+      dlg.innerHTML = `<form method="dialog">
+        <header><h2 id="regime-title">${esc(v.label)}</h2><button type="button" class="icon" data-close aria-label="Close">✕</button></header>
+        ${v.note ? `<p>${esc(v.note)}</p>` : ''}
+        <section><h3>Requirements</h3><ul>${v.requires.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
+        ${(v.sources || []).length ? `<section><h3>References</h3><div class="regime-src">${sourcesHtml({ sources: v.sources })}</div></section>` : ''}
+        <p class="muted">It only applies if you meet all these conditions. Check them with an adviser before relying on it.</p>
+        <footer><span class="grow"></span>${ask ? '<button type="button" data-close>Cancel</button><button type="submit" class="primary">Apply</button>' : '<button type="submit" class="primary">Close</button>'}</footer>
+      </form>`;
+      document.body.appendChild(dlg);
+      const done = ok => { dlg.close(); dlg.remove(); resolve(ok); };
+      dlg.addEventListener('cancel', e => { e.preventDefault(); done(false); });
+      dlg.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => done(false)));
+      dlg.querySelector('form').addEventListener('submit', e => { e.preventDefault(); done(!!ask); });
+      dlg.showModal();
+      dlg.querySelector('header [data-close]').focus();   // start at the top, so the title shows first on phones
+    });
+  }
   function bindRegimes(root, scn) {
-    root.addEventListener('change', e => {
+    const set = (j, on) => { scn.values[j].value = on ? 1 : 0; markEdited(scn); save(); render(); };
+    root.addEventListener('change', async e => {
       const el = e.target;
       if (!el.dataset || el.dataset.regime == null) return;
-      scn.values[+el.dataset.regime].value = el.checked ? 1 : 0;
-      markEdited(scn); save(); render();
+      const j = +el.dataset.regime;
+      if (!el.checked) { set(j, false); return; }
+      el.checked = false;                       // stays off until the requirements are confirmed
+      if (await regimeDialog(Object.assign({ j }, scn.values[j]), true)) set(j, true);
+    });
+    root.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-regime-info]');
+      if (b) regimeDialog(scn.values[+b.dataset.regimeInfo], false);
     });
   }
   const visibleLines = r => r.lines.filter(l => !(l.hideZero && Math.abs(l.value) < 0.005));

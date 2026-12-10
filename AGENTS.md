@@ -25,7 +25,7 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 ## The scenario model
 
 - A scenario is `{ id, name, description, group, values: [{ key, label, value, unit }], lines: [...] }`. Ready-made ones also carry `preset` (their id) and `edited`.
-- A value with `unit: 'yesno'` shows as a checkbox and holds 1 or 0. A **special regime** (expat regimes, start-up rates) is a yes/no value that also carries `requires` (the conditions, as sentences), `note` (what it changes), `sources`, and optionally `check` (a formula that must hold, e.g. a minimum pay) with `checkFail`. It is always off by default, and the dashboard and Scenarios page show it as a "Special tax regimes" card. Its lines use it with `if(...)` and `hideZero`.
+- A value with `unit: 'yesno'` shows as a checkbox and holds 1 or 0. A **special regime** (expat regimes, start-up rates) is a yes/no value that also carries `requires` (the conditions, as sentences), `note` (what it changes), `sources`, and optionally `check` (a formula that must hold, e.g. a minimum pay) with `checkFail`. It is always off by default, and the dashboard and Scenarios page show it as a checkbox in a "Special tax regimes" card; ticking it opens a pop-up with the note, requirements and sources to confirm (`App.bindRegimes`). Its lines use it with `if(...)` and `hideZero`.
 - A line is `{ key, label, effect, bucket, calc, hideZero, display, note, sources }`:
   - `effect`: `add` | `subtract` | `subtotal` | `info`;
   - `bucket`: `income` | `expenses` | `social` | `tax` | `fees` | `retained` | `none`;
