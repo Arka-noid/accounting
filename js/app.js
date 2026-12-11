@@ -44,7 +44,9 @@
   // ---------- data ----------
   const books = (opts) => Engine.aggregate(S, Object.assign({ year: S.year, project: S.basis === 'projection', today: UI.today() }, opts || {}));
   const scenario = id => S.scenarios.find(x => x.id === (id || S.active)) || S.scenarios[0];
-  const result = (scn, a) => Engine.run(scn, a || books());
+  /** A scenario with your own figures (the profile) laid over its input values. Use it for every calculation. */
+  const effective = scn => Engine.applyProfile(scn, S.profile);
+  const result = (scn, a) => Engine.run(effective(scn), a || books());
   const years = () => {
     const ys = new Set([+UI.today().slice(0, 4), +S.year]);
     for (const e of [...S.income, ...S.expenses]) { const y = parseInt(String(e.date).slice(0, 4), 10); if (y) ys.add(y); }
@@ -219,6 +221,6 @@
   $('#year').addEventListener('change', e => { S.year = +e.target.value; save(); render(); });
 
   if (ACC.isNew || ACC.adopt) write();   // a new account exists as soon as it is opened
-  window.App = { S, save, write, changeCode, deleteAccount, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, BUCKETS, years };
+  window.App = { S, save, write, changeCode, deleteAccount, flash, books, scenario, effective, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, regimeDialog, BUCKETS, years };
   render();
 })();

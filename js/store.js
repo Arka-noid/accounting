@@ -36,7 +36,7 @@
   /** A new state. With opts.empty: no demo entries (a new account, which the setup wizard fills in). */
   function fresh(today, opts) {
     const year = +String(today).slice(0, 4), empty = !!(opts && opts.empty);
-    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: !empty, notice: null, page: 'dashboard', setup: { done: false, step: 0 } },
+    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: !empty, notice: null, page: 'dashboard', setup: { done: false, step: 0 }, profile: { values: {} } },
       empty ? { income: [], expenses: [] } : demo(year));
   }
 
@@ -96,6 +96,21 @@
     };
   }
 
+  /** The input values (kind 'input') you had changed from the ready-made figures, active scenario first. */
+  function seedProfile(s) {
+    const values = {}, list = [...s.scenarios.filter(x => x.id === s.active), ...s.scenarios.filter(x => x.id !== s.active)];
+    for (const scn of list) {
+      const orig = scn.preset && Presets.preset(scn.preset);
+      if (!orig) continue;
+      for (const v of scn.values || []) {
+        if (v.kind !== 'input' || v.key in values) continue;
+        const d = orig.values.find(x => x.key === v.key);
+        if (d && (+v.value || 0) !== (+d.value || 0)) values[v.key] = +v.value || 0;
+      }
+    }
+    return values;
+  }
+
   /** Fill in anything missing (new presets, settings, categories). Never drops user data. */
   function repair(s, today) {
     const base = fresh(today);
@@ -119,6 +134,12 @@
           const l = pl.worth && (mine.lines || []).find(x => x.key === pl.key);
           if (l && !('worth' in l)) l.worth = pl.worth;
         }
+        // who fills a value in (you, the scenario, or the rules) follows the preset
+        for (const pv of p.values) {
+          const v = (mine.values || []).find(x => x.key === pv.key);
+          if (v) v.kind = pv.kind;
+          if (v && pv.unit === '' && v.unit === '€') v.unit = '';   // counts (children, months) were once saved as amounts
+        }
         // a special regime's conditions, notes and sources follow the preset; whether it is ticked stays yours
         for (const pv of p.values) {
           const v = pv.requires && (mine.values || []).find(x => x.key === pv.key);
@@ -128,6 +149,11 @@
     }
     for (const list of [s.income, s.expenses]) for (const e of list) if (!e.id) e.id = uid();
     if (!s.scenarios.some(x => x.id === s.active)) s.active = s.scenarios[0].id;
+    // facts about you, shared by every scenario: seeded from the figures you had changed in your scenarios (the active one first)
+    if (!s.profile || typeof s.profile !== 'object') s.profile = { values: seedProfile(s) };
+    const pv = s.profile.values && typeof s.profile.values === 'object' && !Array.isArray(s.profile.values) ? s.profile.values : {};
+    s.profile.values = {};
+    for (const k of Object.keys(pv)) if (Number.isFinite(+pv[k]) && pv[k] !== '' && pv[k] !== null) s.profile.values[k] = +pv[k];
     if (!s.year) s.year = base.year;
     if (!s.basis) s.basis = 'entries';
     // a state saved before the setup wizard existed belongs to someone already set up

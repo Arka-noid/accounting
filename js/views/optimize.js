@@ -137,11 +137,11 @@
   }
 
   function render(root) {
-    const S = App.S, o = S.settings.optimize, cmp = S.settings.compare, scn = App.scenario(), a = App.books();
+    const S = App.S, o = S.settings.optimize, cmp = S.settings.compare, scn = App.scenario(), eff = App.effective(scn), a = App.books();
     const income = o.invoice > 0 ? o.invoice : a.income, hours = cmp.hours || Math.round(a.hours || 0) || 1600;
     const opts = optsFor(scn, o, income);
-    const list = Optimize.levers(Engine.withValues(scn, {}), Engine.withIncome(a, income), opts.levers);
-    const key = JSON.stringify([S.year, S.basis, scn.id, scn.values, scn.lines.length, Object.assign({}, o, { curve: null }), income, hours, a.income, a.expenses]);
+    const list = Optimize.levers(Engine.withValues(eff, {}), Engine.withIncome(a, income), opts.levers);
+    const key = JSON.stringify([S.year, S.basis, scn.id, eff.values, scn.lines.length, Object.assign({}, o, { curve: null }), income, hours, a.income, a.expenses]);
     const out = memo.key === key ? memo.out : null;
     const group = scn.preset ? scn.group : null;
     const peers = S.scenarios.filter(s => group ? s.preset && s.group === group : s.id === scn.id);
@@ -173,7 +173,7 @@
         </div>
       </div>
 
-      ${leversHtml(scn, list, o, a)}
+      ${leversHtml(eff, list, o, a)}
       ${itemsHtml(scn, o)}
 
       <div class="actions opt-run"><button type="button" class="primary" id="optRun">${o.mode === 'max' ? 'Find the best mix' : 'Find the least to invoice'}</button><span class="muted" id="optStatus" role="status" aria-live="polite"></span></div>
@@ -195,16 +195,16 @@
     };
     root.querySelector('#optRun').addEventListener('click', () => run('#optStatus', () => {
       memo.key = key;
-      if (o.mode === 'max') memo.out = { mode: 'max', res: Optimize.maximize(scn, a, opts) };
+      if (o.mode === 'max') memo.out = { mode: 'max', res: Optimize.maximize(eff, a, opts) };
       else {
-        const m = Optimize.minIncome(scn, a, o.target * 12, Object.assign({}, opts, { income: 0 }));
+        const m = Optimize.minIncome(eff, a, o.target * 12, Object.assign({}, opts, { income: 0 }));
         memo.out = { mode: 'min', min: m, res: m.res };
       }
     }));
     const bestBtn = root.querySelector('#optBest');
     if (bestBtn) bestBtn.addEventListener('click', () => run('#optBestStatus', () => {
       memo.bestKey = bestKey;
-      memo.best = Optimize.best(peers, a, s => optsFor(s, o, income));
+      memo.best = Optimize.best(peers.map(App.effective), a, s => optsFor(s, o, income));
     }));
     root.addEventListener('change', e => {
       const el = e.target, d = el.dataset || {};
@@ -297,7 +297,11 @@
       const lv = S.settings.optimize.levers;
       if (lv[scn.id]) lv[target.id] = JSON.parse(JSON.stringify(lv[scn.id]));
     }
-    for (const c of res.changes) { const v = target.values.find(x => x.key === c.key); if (v) v.value = Math.round(vals[c.key] * 100) / 100; }
+    for (const c of res.changes) {
+      const v = target.values.find(x => x.key === c.key), x = Math.round(vals[c.key] * 100) / 100;
+      if (v && v.kind === 'input') S.profile.values[c.key] = x;   // a fact about you (e.g. your pension saving) holds in every scenario
+      else if (v) v.value = x;
+    }
     if (!asNew) App.markEdited(target);
     memo.key = null;
     App.save(); App.render();

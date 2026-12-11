@@ -21,8 +21,8 @@
 
   function render(root) {
     const S = App.S, scn = App.scenario(), Y = +S.year, today = UI.today();
-    const kind = Calendar.kindOf(scn), res = resolver(S, scn);
-    const list = kind ? Calendar.events({ kind, year: Y, scn, vat: !!S.settings.vatRegistered, res }) : [];
+    const eff = App.effective(scn), kind = Calendar.kindOf(scn), res = resolver(S, eff);
+    const list = kind ? Calendar.events({ kind, year: Y, scn: eff, vat: !!S.settings.vatRegistered, res }) : [];
     const dated = list.filter(e => e.date), undated = list.filter(e => !e.date);
     const upcoming = dated.filter(e => e.date >= today);
     const pay = e => e.tag !== 'filing' && e.amount != null && e.amount > 0.5;

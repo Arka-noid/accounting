@@ -57,7 +57,8 @@
       <div class="scenario-pick">
         <h2 class="section"><label for="dashScenario">With the scenario</label></h2>
         <select id="dashScenario">${App.scenarioOptions(scn.id)}</select>
-        <a class="btn" href="#scenarios">Edit scenarios</a>
+        <button type="button" class="primary" data-act="inputs">Your inputs</button>
+        <a class="btn" href="#scenarios">Scenario rules</a>
       </div>
       ${scn.description ? `<p class="muted">${esc(scn.description)}</p>` : ''}
       ${App.regimesHtml(scn, r)}
@@ -81,6 +82,7 @@
       const b = e.target.closest('button, tr[data-pick]'); if (!b) return;
       if (b.dataset.basis) { S.basis = b.dataset.basis; App.save(); App.render(); }
       else if (b.dataset.pick) { S.active = b.dataset.pick; App.save(); App.render(); }
+      else if (b.dataset.act === 'inputs') Inputs.dialog(scn);
       else if (b.dataset.act === 'dismiss') { S.notice = null; App.save(); App.render(); }
       else if (b.dataset.act === 'clear-demo' && confirm('Remove all demo invoices and expenses?')) { S.income = []; S.expenses = []; S.demo = false; App.save(); App.render(); }
     });

@@ -88,12 +88,12 @@
     c.picked = c.picked.filter(id => S.scenarios.some(s => s.id === id));
     const colors = slots(c);
     const rows = S.scenarios.map(s => {
-      const r = App.result(s, a), need = Engine.solveIncome(s, a, c.target * 12);
+      const r = App.result(s, a), need = Engine.solveIncome(App.effective(s), a, c.target * 12);
       return { s, r, need, salary: salaryOf(s) > 0, status: statusOf(s) };
     }).sort((x, y) => y.r.net - x.r.net);
     const picked = c.picked.map(id => S.scenarios.find(s => s.id === id));
-    const ch = picked.length ? chart(picked, a, colors) : null;
-    const years = picked.map(s => ({ s, ys: Engine.overYears(s, a, 5) }));
+    const ch = picked.length ? chart(picked.map(App.effective), a, colors) : null;
+    const years = picked.map(s => ({ s, ys: Engine.overYears(App.effective(s), a, 5) }));
 
     const needHtml = x => {
       if (!x.need) return '<span class="muted">Out of reach</span>';

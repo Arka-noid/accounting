@@ -73,7 +73,7 @@
   };
 
   // ---------- builders ----------
-  const V = (key, label, value, unit) => ({ key, label, value, unit: unit || '€' });
+  const V = (key, label, value, unit) => ({ key, label, value, unit: unit == null ? '€' : unit });   // '' = a plain number (children, months)
   const yesno = (key, label, value) => ({ key, label, value: value || 0, unit: 'yesno' });
   /** An optional special regime: a yes/no value, off by default, shown with its requirements and sources. */
   const regime = (key, label, o) => Object.assign(yesno(key, label), o);
@@ -860,6 +860,34 @@
   };
   PRESETS.forEach(p => { p.values = orderValues(p.values); p.optimize = OPTIMIZE[p.id] || { levers: [] }; });
 
+  // ---------- who fills in each value ----------
+  /**
+   * kind 'input': a fact about you, the same in every scenario of the account (kept in the account's profile).
+   * kind 'choice': a decision or figure of one way of working (director pay, a contract salary, a benefits package, a regime).
+   * Anything else is a 'rule': a rate, cap or threshold set by law or by the provider, edited on the Scenarios page.
+   */
+  const INPUTS = ['other_income', 'extra_exempt', 'communal', 'regional', 'municipal', 'insured_elsewhere',
+    'children', 'joint_filing', 'family_credit', 'fringe_children',
+    'rent_received', 'div_received', 'gain_realised', 'benefit_monthly', 'benefit_months', 'rent_taxable', 'cedolare',
+    'pension_personal', 'foreign_tax_paid', 'months_here'];
+  const CHOICES = ['multiplier', 'accountant', 'gestoria', 'commercialista', 'company_fixed', 'use_flat_rate', 'work_expenses', 'stamp_duty', 'coefficient',
+    'director_pay', 'payout_pct', 'company_year', 'company_pays_cuota', 'contract_gross', 'eor_fee_month',
+    'car_catalog', 'car_co2_pct', 'car_age_pct', 'car_cost', 'car_solidarity_month', 'car_own', 'car_price', 'car_km_cost', 'car_km', 'car_pct',
+    'mv_days', 'mv_face', 'ho_month', 'meal_days', 'meal_face', 'health_premium', 'buoni_days', 'buoni_face', 'fringe_amount',
+    'private_paid', 'private_bik', 'gi_premium', 'ipt_premium', 'ipt_cap', 'rsu_vest', 'rsu_social_pct', 'contract_foreign', 'contract_fx'];
+  const kindOf = v => (Array.isArray(v.requires) ? 'choice' : INPUTS.includes(v.key) ? 'input' : CHOICES.includes(v.key) ? 'choice' : 'rule');
+  PRESETS.forEach(p => p.values.forEach(v => { v.kind = kindOf(v); }));
+  /** The questions that open an optional block in the setup wizard: a block's values stay 0 until you answer yes. */
+  const SECTION_ASK = {
+    [BEN]: 'Does an employer or your company give you benefits: a company car, meal vouchers, insurance, an allowance or private expenses paid for you?',
+    [OTH]: 'Do you have other income: rent, dividends, interest, capital gains, or sickness or unemployment benefits?',
+    [PEN]: 'Do you save for your pension, yourself or through your employer or company?',
+    [EQ]: 'Does a foreign employer give you shares or options?',
+    [FXS]: 'Is your contract salary in a currency other than the euro?',
+    [ABROAD]: 'Did you live abroad part of this year, or pay income tax in another country?',
+    [HH]: 'Do you have children or file a joint tax return?'
+  };
+
   /** A new scenario to build from scratch. */
   const blank = () => ({
     name: 'My scenario', group: 'My scenarios', description: '',
@@ -875,7 +903,7 @@
 
   const clone = o => JSON.parse(JSON.stringify(o));
   return {
-    SOURCES,
+    SOURCES, INPUTS, CHOICES, SECTION_ASK,
     presets: () => clone(PRESETS).map(p => Object.assign(p, { preset: p.id, edited: false })),
     preset: id => { const p = PRESETS.find(x => x.id === id); return p ? Object.assign(clone(p), { preset: p.id, edited: false }) : null; },
     blank

@@ -346,6 +346,15 @@
   function withValues(scenario, over) {
     return Object.assign({}, scenario, { values: (scenario.values || []).map(v => v.key in over ? Object.assign({}, v, { value: over[v.key] }) : v) });
   }
+  /**
+   * The scenario with the account's own figures: a value of kind 'input' takes the figure in the
+   * profile ({ values: { key: number } }) when there is one, so facts about you hold in every scenario.
+   */
+  function applyProfile(scenario, profile) {
+    const p = (profile && profile.values) || {}, over = {};
+    for (const v of scenario.values || []) if (v.kind === 'input' && Object.prototype.hasOwnProperty.call(p, v.key) && Number.isFinite(+p[v.key])) over[v.key] = +p[v.key];
+    return Object.keys(over).length ? withValues(scenario, over) : scenario;
+  }
   const hasValue = (scenario, key) => (scenario.values || []).some(v => v.key === key);
   /** Books with a different income (excl. VAT); VAT and expenses keep their proportions. */
   const withIncome = (a, x) => Object.assign({}, a, { income: x, vat: a.income ? a.vat * x / a.income : 0 });
@@ -397,5 +406,5 @@
     return out;
   }
 
-  return { VAT_RULES, run, aggregate, withValues, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
+  return { VAT_RULES, run, aggregate, withValues, applyProfile, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });
