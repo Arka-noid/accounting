@@ -120,13 +120,21 @@
   /** The rate a line applied: a percentage, or a scale's average and marginal rates. Empty for other lines. */
   function ruleHtml(l) {
     const x = l.rule;
-    if (!x || l.display === 'percent' || l.display === 'yesno') return '';
+    if (!x) return formulaTag(l);
+    if (l.display === 'percent' || l.display === 'yesno') return '';
     const capped = x.capped ? ' <span class="muted">capped</span>' : '';
     if (x.rate != null) return `<b>${number(x.rate, 2)} %</b>${capped}`;
     if (x.average != null && Math.abs(x.average - (x.marginal || 0)) < 0.05) return `<b>${number(x.average, 2)} %</b>${capped}`;   // one rate throughout
     if (x.average != null) return `<b>${number(x.average, 1)} %</b> <span class="muted">average</span>`
       + (x.marginal ? `<div class="muted">${number(x.marginal, 2)} % marginal</div>` : '') + (x.capped ? `<div class="muted">capped</div>` : '');
     return '';
+  }
+  /** Lines worked out by a formula show a tag; hovering or tapping it shows the formula. */
+  function formulaTag(l) {
+    const c = l.calc || {};
+    if (l.rule || l.effect === 'subtotal' || c.type !== 'formula' || String(c.expr ?? '').trim() === '') return '';
+    const f = String(c.expr).trim();
+    return `<button type="button" class="formula-tag" data-tip="${esc(f)}" aria-label="Formula: ${esc(f)}">Formula</button>`;
   }
   function breakdownTable(r) {
     return `<div class="table-wrap"><table class="breakdown">
@@ -146,15 +154,26 @@
       <ul class="legend">${segs.map(([k, l]) => `<li><i class="seg-${k}"></i>${esc(l)} <b>${money(parts[k])}</b></li>`).join('')}</ul>`;
   }
 
-  // ---------- tooltip (charts and bars) ----------
-  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
+  // ---------- tooltip (charts, bars, formulas) ----------
+  // Follows the mouse; on a touch screen a tap shows it, and keyboard focus shows it beside the element.
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip);
+  const tipFor = e => e.target.closest && e.target.closest('[data-tip]');
+  function showTip(t, x, y) {
+    tip.textContent = t.dataset.tip; tip.classList.toggle('mono', t.classList.contains('formula-tag')); tip.hidden = false;
+    const left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)), top = y - tip.offsetHeight - 12;
+    tip.style.left = left + 'px'; tip.style.top = (top < 8 ? y + 18 : top) + 'px';
+  }
+  const showAt = t => { const b = t.getBoundingClientRect(); showTip(t, b.left - 14, b.top); };
   document.addEventListener('pointermove', e => {
-    const t = e.target.closest && e.target.closest('[data-tip]');
-    if (!t) { tip.hidden = true; return; }
-    tip.textContent = t.dataset.tip; tip.hidden = false;
-    const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = e.clientY - tip.offsetHeight - 12;
-    tip.style.left = x + 'px'; tip.style.top = (y < 8 ? e.clientY + 18 : y) + 'px';
+    if (e.pointerType !== 'mouse') return;
+    const t = tipFor(e);
+    if (t) showTip(t, e.clientX, e.clientY); else if (!tip.hidden && !(document.activeElement && document.activeElement.matches('[data-tip]:focus-visible'))) tip.hidden = true;
   });
+  document.addEventListener('click', e => { const t = tipFor(e); if (t && e.pointerType !== 'mouse') showAt(t); else if (!t) tip.hidden = true; });
+  document.addEventListener('focusin', e => { const t = tipFor(e); if (t && t.matches(':focus-visible')) showAt(t); });
+  document.addEventListener('focusout', e => { if (tipFor(e)) tip.hidden = true; });
+  window.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') tip.hidden = true; });
 
   // ---------- navigation ----------
   function go(page) { if (!Views[page]) page = 'dashboard'; if (location.hash !== '#' + page) location.hash = page; else render(); }
