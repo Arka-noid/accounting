@@ -33,9 +33,11 @@
     return { income, expenses };
   }
 
-  function fresh(today) {
-    const year = +String(today).slice(0, 4);
-    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: true, notice: null, page: 'dashboard' }, demo(year));
+  /** A new state. With opts.empty: no demo entries (a new account, which the setup wizard fills in). */
+  function fresh(today, opts) {
+    const year = +String(today).slice(0, 4), empty = !!(opts && opts.empty);
+    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: !empty, notice: null, page: 'dashboard', setup: { done: false, step: 0 } },
+      empty ? { income: [], expenses: [] } : demo(year));
   }
 
   /** Convert a first-version state (yearly totals, model templates) into a v2 state. */
@@ -52,6 +54,7 @@
       amount: +x.amount || 0, vat: 0, deductiblePct: x.deductiblePct == null ? 100 : +x.deductiblePct
     }));
     s.demo = false;
+    s.setup = { done: true, step: 0 };   // an existing user: no setup wizard
     const custom = (old.templates || []).filter(t => !t.builtin || t.modified);
     s.notice = 'Your invoices and expenses were moved to the new version (each yearly expense is dated 1 January). Scenarios are now built from line items, so ' +
       (custom.length ? custom.length + ' edited or custom template(s) from the old version could not be carried over; they are still saved in this browser.' : 'the old templates were replaced by the new presets.');
@@ -127,6 +130,9 @@
     if (!s.scenarios.some(x => x.id === s.active)) s.active = s.scenarios[0].id;
     if (!s.year) s.year = base.year;
     if (!s.basis) s.basis = 'entries';
+    // a state saved before the setup wizard existed belongs to someone already set up
+    if (!s.setup || typeof s.setup !== 'object') s.setup = { done: true, step: 0 };
+    s.setup = { done: !!s.setup.done, step: Math.max(0, Math.floor(+s.setup.step || 0)) };
     s.version = 2;
     return s;
   }
@@ -143,5 +149,15 @@
     return repair(s, today);
   }
 
-  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings };
+  /**
+   * The state of an account just opened (see account.js): its saved data, or for a new account
+   * either the data saved in this browser before accounts existed (adopt) or an empty state.
+   */
+  function forAccount(acc, storage, today) {
+    if (acc && acc.state) return repair(acc.state, today);
+    if (acc && acc.adopt) return load(storage, today);
+    return repair(fresh(today, { empty: true }), today);
+  }
+
+  return { forAccount, KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings };
 });

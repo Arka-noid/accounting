@@ -79,6 +79,7 @@ input[type=checkbox] { width: 20px; height: 20px; min-height: 0; padding: 0; acc
 #nav a[aria-current=page] { background: var(--accent); color: var(--on-accent); }
 .top-right { display: flex; gap: 8px; align-items: center; }
 .top-right select { width: auto; min-width: 96px; font-weight: 700; }
+.acct { font-size: 13px; white-space: nowrap; }
 .saved { font-size: 13px; color: var(--muted); opacity: 0; transition: opacity 0.2s; min-width: 3em; }
 .saved.on { opacity: 1; }
 .saved.bad { color: var(--bad); }
@@ -239,6 +240,9 @@ dialog.modal footer { flex-wrap: wrap; }
 .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .login form { width: min(400px, 100%); display: grid; gap: 16px; }
 .login p { margin: 0; }
+.login .small { font-size: 13px; }
+.login #code { font-size: 22px; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+.create-box { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
 
 /* ---------- phones ---------- */
 @media (max-width: 720px) {

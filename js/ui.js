@@ -25,7 +25,7 @@
   const parseNum = v => { if (v === '' || v == null) return 0; const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
   /**
-   * A modal form. fields: [{ key, label, type: text|number|date|select|checkbox|textarea, options: [[value, label]], help, wide, step, required }]
+   * A modal form. fields: [{ key, label, type: text|number|date|select|checkbox|textarea, options: [[value, label]], help, wide, step, required, inputmode }]
    * Resolves with the values, or null when cancelled. opts.onDelete adds a Delete button.
    * opts.live(api, changedKey) runs when the form opens and on every edit: api.get(key), api.set(key, value),
    * api.show(key, visible), api.lock(key, locked), api.label(key, text), api.preview(html).
@@ -44,7 +44,7 @@
         if (f.type === 'select') ctl = `<select id="${id}" name="${f.key}">${f.options.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
         else if (f.type === 'checkbox') return `<div class="field check${f.wide ? ' wide' : ''}" data-field="${f.key}"><label><input type="checkbox" id="${id}" name="${f.key}"${v ? ' checked' : ''}> <span data-label>${esc(f.label)}</span></label>${help}</div>`;
         else if (f.type === 'textarea') ctl = `<textarea id="${id}" name="${f.key}" rows="3">${esc(v)}</textarea>`;
-        else ctl = `<input id="${id}" name="${f.key}" type="${f.type === 'number' ? 'text' : f.type || 'text'}"${f.type === 'number' ? ' inputmode="decimal"' : ''} value="${esc(f.type === 'number' ? (v === '' ? '' : String(v)) : v)}"${f.required ? ' required' : ''}${f.list ? ` list="${f.list}"` : ''}>`;
+        else ctl = `<input id="${id}" name="${f.key}" type="${f.type === 'number' ? 'text' : f.type || 'text'}"${f.type === 'number' ? ' inputmode="decimal"' : f.inputmode ? ` inputmode="${f.inputmode}" autocomplete="off"` : ''} value="${esc(f.type === 'number' ? (v === '' ? '' : String(v)) : v)}"${f.required ? ' required' : ''}${f.list ? ` list="${f.list}"` : ''}>`;
         return `<div class="field${f.wide ? ' wide' : ''}" data-field="${f.key}">${lab}${ctl}${help}</div>`;
       };
       dlg.innerHTML = `<form method="dialog" novalidate>

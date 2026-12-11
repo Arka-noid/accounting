@@ -1,12 +1,11 @@
 {
   "name": "accounting",
-  "version": "0.10.4",
+  "version": "0.11.0",
   "private": true,
   "description": "A simple personal accounting app: income, expenses, VAT, and scenarios built from your own line items (Smart, self-employed, company, ...) that show what you keep.",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "start": "npx --yes serve .",
-    "set-password": "node scripts/set-password.js"
+    "start": "npx --yes serve ."
   },
   "license": "UNLICENSED"
 }

@@ -1,12 +1,12 @@
 # Accounting
 
-**Open the app: [arka-noid.github.io/accounting](https://arka-noid.github.io/accounting/)** (password required)
+**Open the app: [arka-noid.github.io/accounting](https://arka-noid.github.io/accounting/)** (open it with your account code)
 
 A simple personal accountant in the browser. Book your invoices and expenses, keep an eye on VAT and unpaid invoices, and see what you really keep under the way you work: Smart, self-employed, a company, or a scenario you build yourself.
 
 - No server, no build step, no dependencies: plain HTML, CSS and JavaScript.
-- Your data stays in your browser (localStorage). Download a backup from Settings.
-- The app sits behind a password screen.
+- Your data stays in your browser (localStorage), encrypted with your account code. Download a backup from Settings.
+- Each **account code** (4 to 8 digits) opens its own data and settings, so several people or households can share a browser.
 
 ## Pages
 
@@ -75,17 +75,14 @@ npm start
 
 Or open `index.html` in a browser.
 
-## Password
+## Accounts
 
-The login screen checks the password against a salted PBKDF2 hash in `js/auth-config.js`; the password itself is never stored. To change it:
+The sign-in screen asks for an account code of 4 to 8 digits. A code that has no account yet offers to create one (or press *New account* for a random code). Each account has its own invoices, expenses, scenarios and settings.
 
-```bash
-npm run set-password -- "your new password"
-```
-
-Then commit and push `js/auth-config.js`. Changing the password signs out every browser.
-
-This hides the app from visitors; it does not hide the source code, which anyone can read in a public repository. Your invoices and expenses are not in the repository: they live only in your browser.
+- There is no server: an account lives in the browser where it was created. To move it, download a backup in Settings and restore it in an account on the other device.
+- The data is encrypted with a key derived from the code (PBKDF2-SHA256, AES-GCM). Only the code opens it, and **a lost code cannot be recovered**.
+- A short code keeps other people using the same browser out; someone who copies the browser's storage could guess a 4-digit code within an hour. Prefer 6 digits or more.
+- Data saved before accounts existed moves into the first account you create. The unencrypted copy stays until you remove it in Settings.
 
 ## Tests
 

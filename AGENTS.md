@@ -4,15 +4,14 @@ Guidance for AI coding agents (and humans) working on this repository.
 
 ## What this is
 
-A static, client-side personal accounting app: income, expenses, VAT, and **scenarios** made of line items that turn the books into "what you keep". It is served as plain files (GitHub Pages) behind a client-side password gate. All user data lives in the browser's localStorage.
+A static, client-side personal accounting app: income, expenses, VAT, and **scenarios** made of line items that turn the books into "what you keep". It is served as plain files (GitHub Pages) behind a sign-in with a numeric **account code**: each code opens its own data and settings. All user data lives in the browser's localStorage, encrypted per account.
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `index.html` | Login screen (`#login`) and the app shell (`#app`, hidden until sign-in). `Auth.gate()` loads the app scripts in order. |
-| `js/auth.js`, `js/auth-config.js` | Password gate (PBKDF2-SHA256 via Web Crypto). `auth-config.js` is generated: never edit it by hand, never commit a plain password. |
-| `scripts/set-password.js` | `npm run set-password -- "…"` regenerates `auth-config.js`. |
+| `index.html` | Sign-in screen (`#login`) and the app shell (`#app`, hidden until sign-in). `Account.gate()` loads the app scripts in order. |
+| `js/account.js` | Accounts: a 4–8 digit code opens its own data. One PBKDF2-SHA256 run on the code gives the account id (`accounting-acct-<id>` in localStorage) and an AES-GCM key that encrypts the whole state. No server: accounts live in one browser. `gate()` hands the opened account to `app.js` as `window.ACCOUNT`, which deletes it. |
 | `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection) and `run()` (evaluates a scenario). No DOM. |
 | `js/presets.js` | Ready-made scenarios as line items, and `SOURCES` (citations). |
 | `js/calendar.js` | Tax calendar: due-date rules per country and status (`KINDS`), working-day shifts, per-year `OVERRIDES` when a government moves a deadline, amounts from a scenario, `.ics` export. Pure. |
@@ -53,7 +52,8 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 - **Bump the asset version on every change to `js/` or `css/`.** `index.html` loads each file with `?v=<version>`, so browsers never mix a new page with old cached files (GitHub Pages caches for 10 minutes). Change `version` in `package.json` and every `?v=` in `index.html` together; `tests/assets.test.js` checks it. A new script file must also be added to the list in `Auth.gate(...)`.
 - **Nothing gets cut.** Inputs that can hold long text (formulas, labels) are growing `textarea.auto`. Editing entries happens in the dialog form (`UI.form`), not in table cells. Tables become cards on phones.
 - **Escape user text** with `UI.esc()` before putting it in HTML.
-- **Saved state is user data.** If you change its shape, migrate it in `Store.repair` or `Store.migrate`; never wipe it. The old `accounting-app-v1` key is read once and never deleted.
+- **Saved state is user data.** If you change its shape, migrate it in `Store.repair` or `Store.migrate`; never wipe it. The old `accounting-app-v1` key is read once and never deleted. The pre-accounts `accounting-app-v2` key is moved into the first account created (`Account.markAdopted`) and only removed when the user asks in Settings.
+- **Never store or log an account code.** Only its last two digits (`S.accountHint`) are kept, inside the encrypted state.
 
 ## Adding a ready-made scenario
 
@@ -71,10 +71,7 @@ npm test
 npm start
 ```
 
-```bash
-npm run set-password -- "new password"
-```
 
 ## Security note
 
-The password gate only hides the UI of a static site; the code is public if the repository is. Do not commit secrets or personal financial data.
+The account code only keeps other users of the same browser out: a 4–6 digit code can be guessed offline by someone who copies the browser's storage. The site's code is public if the repository is. Do not commit secrets or personal financial data.

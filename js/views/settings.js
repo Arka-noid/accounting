@@ -38,8 +38,15 @@
         </div>
       </section>
 
-      <section class="card"><h2>Password</h2>
-        <p class="muted">The password screen hides the app from visitors of the site. To change the password, run <code>npm run set-password -- "new password"</code> in the project and publish <code>js/auth-config.js</code>.</p>
+      <section class="card"><h2>Account</h2>
+        <p class="muted">${S.accountHint ? `This account opens with the code ending in <b>${esc(S.accountHint)}</b>. ` : ''}Its data is encrypted in this browser with that code. Nobody can recover a lost code: keep a backup.</p>
+        <div class="row">
+          <button type="button" data-act="change-code">Change the code</button>
+          <button type="button" data-act="signout">Sign out</button>
+          <button type="button" class="danger" data-act="delete-account">Delete this account</button>
+        </div>
+        ${Account.legacyCopy(localStorage) ? `<p class="muted">An unencrypted copy of the data saved before accounts existed is still in this browser. It has been moved into an account; you can remove the copy.</p>
+        <div class="row"><button type="button" data-act="remove-legacy">Remove the unencrypted copy</button></div>` : ''}
       </section>`;
 
     root.addEventListener('change', e => {
@@ -62,7 +69,21 @@
       else if (d.act === 'add-cat') {
         const out = await UI.form('New category', [{ key: 'name', label: 'Name', required: true, wide: true }], { name: '' }, { validate: o => (st.categories.includes(o.name) ? 'That category already exists.' : '') });
         if (out) { st.categories.push(out.name); App.save(); App.render(); }
-      } else if (d.act === 'backup') UI.download(`accounting-backup-${UI.today()}.json`, JSON.stringify(S, null, 2));
+      } else if (d.act === 'change-code') {
+        const out = await UI.form('Change the account code', [
+          { key: 'code', label: 'New code (4 to 8 digits)', required: true, wide: true, inputmode: 'numeric' },
+          { key: 'again', label: 'The new code again', required: true, wide: true, inputmode: 'numeric' }
+        ], { code: '', again: '' }, { submit: 'Change', validate: o => (!Account.valid(o.code) ? 'A code is 4 to 8 digits.' : o.code !== o.again ? 'The two codes are not the same.' : '') });
+        if (!out) return;
+        try { await App.changeCode(out.code); App.render(); alert('Done. From now on, open this account with the new code.'); }
+        catch (err) { alert('Could not change the code: ' + err.message); }
+      } else if (d.act === 'signout') Account.signOut();
+      else if (d.act === 'delete-account') {
+        if (!confirm('Delete this account and all its invoices, expenses, scenarios and settings from this browser? Download a backup first if you may need them.')) return;
+        if (prompt('Type DELETE to confirm.') !== 'DELETE') return;
+        App.deleteAccount();
+      } else if (d.act === 'remove-legacy' && confirm('Remove the unencrypted copy of the data from before accounts? Your account keeps its own copy.')) { Account.removeLegacyCopy(localStorage); App.render(); }
+      else if (d.act === 'backup') UI.download(`accounting-backup-${UI.today()}.json`, JSON.stringify(S, null, 2));
       else if (d.act === 'restore') {
         const txt = await UI.pickFile(); if (!txt) return;
         try {
@@ -81,7 +102,7 @@
         UI.download(`accounting-${UI.today()}.csv`, UI.csv(rows), 'text/csv');
       } else if (d.act === 'clear-demo' && confirm('Remove all demo invoices and expenses?')) { S.income = []; S.expenses = []; S.demo = false; App.save(); App.render(); }
       else if (d.act === 'reset' && confirm('Erase all invoices, expenses, scenarios and settings in this browser? Download a backup first if you may need them.')) {
-        const fresh = Store.fresh(UI.today()); fresh.income = []; fresh.expenses = []; fresh.demo = false;
+        const fresh = Store.fresh(UI.today(), { empty: true }); fresh.accountHint = S.accountHint;
         for (const k of Object.keys(S)) delete S[k];
         Object.assign(S, fresh); App.save(); App.render();
       }

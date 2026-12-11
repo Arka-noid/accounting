@@ -7,17 +7,23 @@
 <title>Accounting</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=0.10.4">
+<link rel="stylesheet" href="css/style.css?v=0.11.0">
 </head>
 <body>
 <section id="login" class="login" hidden aria-labelledby="loginTitle">
-  <form id="loginForm" class="card">
+  <form id="loginForm" class="card" data-mode="open" novalidate>
     <h1 id="loginTitle">Accounting</h1>
-    <p class="muted">This app is private. Enter the password to continue.</p>
-    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+    <p id="loginIntro" class="muted">Enter your account code.</p>
+    <div class="field"><label for="code">Account code</label><input id="code" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" spellcheck="false" placeholder="4 to 8 digits" required></div>
+    <div id="createBox" class="create-box" hidden>
+      <p id="createText"></p>
+      <div id="legacyBox" class="field check" hidden><label><input id="adopt" type="checkbox" checked> Move the data already in this browser into this account</label></div>
+      <div class="row"><button id="createBtn" type="submit" class="primary">Create the account</button><button id="cancelCreate" type="button">Cancel</button></div>
+    </div>
     <div class="field check"><label><input id="remember" type="checkbox"> Stay signed in on this device</label></div>
-    <button id="loginBtn" type="submit" class="primary">Sign in</button>
+    <div class="row"><button id="loginBtn" type="submit" class="primary">Open</button><button id="newBtn" type="button">New account</button></div>
     <p id="loginMsg" class="muted" role="status" aria-live="polite"></p>
+    <p class="muted small">Your data stays in this browser, encrypted with your code. Anyone who uses this browser needs the code to open it. A lost code cannot be recovered: download a backup from Settings now and then.</p>
   </form>
 </section>
 
@@ -28,15 +34,14 @@
     <div class="top-right">
       <label class="sr" for="year">Year</label><select id="year" aria-label="Year"></select>
       <span id="saved" class="saved" role="status" aria-live="polite"></span>
-      <button type="button" id="logoutBtn">Sign out</button>
+      <span id="acct" class="acct muted"></span><button type="button" id="logoutBtn">Sign out</button>
     </div>
   </header>
   <main id="page"></main>
   <footer class="foot muted">Estimates for planning, not tax advice: rates change every year, so check them with an accountant. <span class="pill official">Official</span> government source · <span class="pill provider">Provider</span> the organisation's own documents · <span class="pill secondary">Secondary</span> accountant or publisher. Your data stays in this browser.</footer>
 </div>
 
-<script src="js/auth-config.js?v=0.10.4"></script>
-<script src="js/auth.js?v=0.10.4"></script>
-<script>Auth.gate(window.AUTH_CONFIG, ['js/ui.js?v=0.10.4', 'js/engine.js?v=0.10.4', 'js/presets.js?v=0.10.4', 'js/store.js?v=0.10.4', 'js/calendar.js?v=0.10.4', 'js/optimize.js?v=0.10.4', 'js/views/dashboard.js?v=0.10.4', 'js/views/entries.js?v=0.10.4', 'js/views/vat.js?v=0.10.4', 'js/views/calendar.js?v=0.10.4', 'js/views/compare.js?v=0.10.4', 'js/views/optimize.js?v=0.10.4', 'js/views/scenarios.js?v=0.10.4', 'js/views/settings.js?v=0.10.4', 'js/app.js?v=0.10.4']);</script>
+<script src="js/account.js?v=0.11.0"></script>
+<script>Account.gate(['js/ui.js?v=0.11.0', 'js/engine.js?v=0.11.0', 'js/presets.js?v=0.11.0', 'js/store.js?v=0.11.0', 'js/calendar.js?v=0.11.0', 'js/optimize.js?v=0.11.0', 'js/views/dashboard.js?v=0.11.0', 'js/views/entries.js?v=0.11.0', 'js/views/vat.js?v=0.11.0', 'js/views/calendar.js?v=0.11.0', 'js/views/compare.js?v=0.11.0', 'js/views/optimize.js?v=0.11.0', 'js/views/scenarios.js?v=0.11.0', 'js/views/settings.js?v=0.11.0', 'js/app.js?v=0.11.0']);</script>
 </body>
 </html>

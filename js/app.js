@@ -2,20 +2,39 @@
 (function () {
   'use strict';
   const { $, esc, money, number } = UI;
-  const S = Store.load(localStorage, UI.today());
+  // The account opened on the sign-in screen (account.js). Its key stays in this closure only.
+  const ACC = window.ACCOUNT || {};
+  delete window.ACCOUNT;
+  let session = { id: ACC.id, key: ACC.key };
+  const S = Store.forAccount(ACC, localStorage, UI.today());
+  if (ACC.hint) S.accountHint = ACC.hint;
+  if (ACC.adopt) Account.markAdopted(localStorage, ACC.id);
 
   const BUCKETS = { income: 'Income', expenses: 'Expenses', social: 'Social contributions', tax: 'Taxes', fees: 'Fees', retained: 'Kept in the company or set aside', none: 'Neither (moves money)' };
   const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['calendar', 'Calendar'], ['compare', 'Compare'], ['optimize', 'Optimise'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
 
   // ---------- saving ----------
-  let saveTimer = null;
-  function save() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try { localStorage.setItem(Store.KEY, JSON.stringify(S)); flash('Saved'); }
-      catch (e) { flash('Could not save: storage is full or blocked', true); }
-    }, 250);
+  // Each save encrypts the whole state; saves run one after another so an older one never lands last.
+  let saveTimer = null, queue = Promise.resolve();
+  function write() {
+    clearTimeout(saveTimer); saveTimer = null;
+    queue = queue.then(() => Account.save(localStorage, session, S))
+      .then(() => flash('Saved'), () => flash('Could not save: storage is full or blocked', true));
+    return queue;
   }
+  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(write, 250); }
+  window.addEventListener('pagehide', () => { if (saveTimer) write(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveTimer) write(); });
+  /** Change the account's code: re-encrypts the data under the new one. */
+  async function changeCode(code) {
+    await write();
+    session = await Account.changeCode(localStorage, session, code, S);
+    Account.rekey(session);
+    S.accountHint = String(code).slice(-2);
+    await write();
+  }
+  /** Delete this account from the browser and go back to the sign-in screen. */
+  function deleteAccount() { clearTimeout(saveTimer); saveTimer = null; queue.then(() => { Account.remove(localStorage, session); Account.signOut(); }); }
   function flash(text, bad) {
     const el = $('#saved'); if (!el) return;
     el.textContent = text; el.classList.toggle('bad', !!bad); el.classList.add('on');
@@ -183,6 +202,7 @@
     S.page = page;
     UI.setFormat(S.settings.locale, S.settings.currency);
     $('#nav').innerHTML = PAGES.map(([id, label]) => `<a href="#${id}"${id === page ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+    $('#acct').textContent = S.accountHint ? 'Account ••' + S.accountHint : '';
     $('#year').innerHTML = years().map(y => `<option${y === +S.year ? ' selected' : ''}>${y}</option>`).join('');
     const root = document.createElement('div');   // fresh element: no listeners left over from the last page
     root.className = 'view view-' + page;
@@ -198,6 +218,7 @@
   window.addEventListener('resize', topH);
   $('#year').addEventListener('change', e => { S.year = +e.target.value; save(); render(); });
 
-  window.App = { S, save, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, BUCKETS, years };
+  if (ACC.isNew || ACC.adopt) write();   // a new account exists as soon as it is opened
+  window.App = { S, save, write, changeCode, deleteAccount, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, BUCKETS, years };
   render();
 })();
