@@ -5,6 +5,7 @@
 
   const TYPES = [['data', 'From your books'], ['fixed', 'Fixed amount'], ['percent', 'Percentage of an amount'], ['scale', 'Tax scale (brackets)'], ['band', 'Lookup table (bands)'], ['formula', 'Formula']];
   const EFFECTS = [['add', 'Adds to the total'], ['subtract', 'Subtracts from the total'], ['subtotal', 'Subtotal (shows the total so far)'], ['info', 'Information only']];
+  const KINDS = [['rule', 'The rules (here)'], ['input', 'You, for every scenario'], ['choice', 'You, for this scenario']];
   const UNITS = [['€', 'Amount'], ['%', '%'], ['×', '×'], ['', 'Number'], ['yesno', 'Yes / no']];
   const typeOf = l => (l.calc && l.calc.type === 'scale' && l.calc.mode === 'band' ? 'band' : (l.calc && l.calc.type) || 'fixed');
   const newCalc = (type, old) => {
@@ -100,19 +101,23 @@
   const openGroups = new Map();
   /** The values table: values without a section first, then one collapsible group per section. A group is open when something in it differs from the ready-made default, unless you opened or closed it. */
   function valuesHtml(scn) {
-    const vals = scn.values || [];
+    const vals = scn.values || [], custom = !scn.preset;
     if (!vals.length) return '';
+    // a ready-made scenario shows its rules only; your own shows every value, with who fills it in
+    const shown = j => custom || !vals[j].kind || vals[j].kind === 'rule';
+    const kindSel = (v, j) => `<select data-path="values.${j}.kind" data-structural aria-label="Filled in by">${KINDS.map(([o, l]) => `<option value="${o}"${o === (v.kind || 'rule') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const orig = scn.preset && Presets.preset(scn.preset);
     const changedValue = v => { const d = orig && orig.values.find(x => x.key === v.key); return (+v.value || 0) !== (d ? +d.value || 0 : 0); };
     const rowOf = (v, j) => `<tr>
             <td data-label="Value">${label(`values.${j}.label`, v.label, 'Label')}</td>
-            <td data-label="Amount">${v.unit === 'yesno' ? `<input type="checkbox" ${Array.isArray(v.requires) ? `data-regime="${j}"` : `data-yesno="values.${j}.value"`}${+v.value ? ' checked' : ''} aria-label="${esc(v.label)}">` : `<input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}">`}</td>
+            <td data-label="Amount">${custom && v.kind && v.kind !== 'rule' ? '<span class="muted">In your inputs</span>' : v.unit === 'yesno' ? `<input type="checkbox" ${Array.isArray(v.requires) ? `data-regime="${j}"` : `data-yesno="values.${j}.value"`}${+v.value ? ' checked' : ''} aria-label="${esc(v.label)}">` : `<input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}">`}</td>
             <td data-label="Unit"><select data-path="values.${j}.unit" data-structural aria-label="Unit">${UNITS.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v.unit == null ? '€' : v.unit) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
             <td data-label="Name in formulas"><input type="text" class="mono" data-key="values.${j}" value="${esc(v.key)}" spellcheck="false" aria-label="Name in formulas"></td>
+            ${custom ? `<td data-label="Filled in by">${kindSel(v, j)}</td>` : ''}
             <td class="row-end"><button type="button" class="icon" data-val-del="${j}" aria-label="Remove ${esc(v.label)}">✕</button></td></tr>`;
-    const head = '<thead><tr><th>Value</th><th class="num">Amount</th><th>Unit</th><th>Name in formulas</th><th><span class="sr">Remove</span></th></tr></thead>';
+    const head = `<thead><tr><th>Value</th><th class="num">Amount</th><th>Unit</th><th>Name in formulas</th>${custom ? '<th>Filled in by</th>' : ''}<th><span class="sr">Remove</span></th></tr></thead>`;
     const plain = [], groups = new Map();
-    vals.forEach((v, j) => { if (v.section) { if (!groups.has(v.section)) groups.set(v.section, []); groups.get(v.section).push(j); } else plain.push(j); });
+    vals.forEach((v, j) => { if (!shown(j)) return; if (v.section) { if (!groups.has(v.section)) groups.set(v.section, []); groups.get(v.section).push(j); } else plain.push(j); });
     const table = (idx, withHead) => `<div class="table-wrap"><table class="values-table">${withHead ? head : ''}<tbody>${idx.map(j => rowOf(vals[j], j)).join('')}</tbody></table></div>`;
     return (plain.length ? table(plain, true) : '') + [...groups].map(([name, idx]) => {
       const key = scn.id + ':' + name, n = idx.filter(j => changedValue(vals[j])).length;
@@ -142,10 +147,14 @@
         ${field('Description', `<textarea data-path="description" rows="2">${esc(scn.description || '')}</textarea>`, 'wide')}
       </div></section>
 
-      ${App.regimesHtml(scn, r)}
+      <section class="card inputs-summary"><h2>Your inputs</h2>
+        <p class="muted">Your own figures (household, other income, pay, benefits) and the special tax regimes are filled in from the dashboard, so this page only holds the rules. ${(() => { const l = Inputs.summary(scn); return l.length ? 'This scenario uses:' : 'Nothing filled in yet for this scenario.'; })()}</p>
+        ${(() => { const l = Inputs.summary(scn); return l.length ? `<ul class="in-list">${l.slice(0, 10).map(x => `<li>${x}</li>`).join('')}${l.length > 10 ? `<li class="muted">and ${l.length - 10} more</li>` : ''}</ul>` : ''; })()}
+        <button type="button" class="primary" data-act="inputs">Edit your inputs</button>
+      </section>
 
-      <section class="card"><h2>Your values</h2>
-        <p class="muted">Numbers you may want to change: rates, salaries, thresholds. Lines use them by their name.</p>
+      <section class="card"><h2>${scn.preset ? 'Rules and rates' : 'Values'}</h2>
+        <p class="muted">${scn.preset ? 'Rates, caps and thresholds set by law or by the provider, for 2026. Change them if they differ for you. Lines use them by their name.' : 'Numbers the lines use by their name. A value filled in by you is asked in Your inputs on the dashboard: for every scenario (a fact about you, such as children) or for this scenario only (such as a salary).'}</p>
         ${valuesHtml(scn)}
         <button type="button" data-act="add-value">Add value</button>
       </section>
@@ -176,7 +185,6 @@
       </section>
       `;
     bind(root, scn);
-    App.bindRegimes(root, scn);
     requestAnimationFrame(() => autosizeAll(root));
   }
 
@@ -272,6 +280,7 @@
       else if (d.act === 'delete' && confirm(`Delete the scenario "${scn.name}"?`)) { S.scenarios.splice(S.scenarios.indexOf(scn), 1); S.active = S.scenarios[0].id; App.save(); App.render(); }
       else if (d.act === 'export') UI.download(UI.slug(scn.name) + '.scenario.json', JSON.stringify(scn, null, 2));
       else if (d.act === 'import') importScenario();
+      else if (d.act === 'inputs') Inputs.dialog(scn);
     });
   }
 

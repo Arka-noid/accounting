@@ -2,20 +2,39 @@
 (function () {
   'use strict';
   const { $, esc, money, number } = UI;
-  const S = Store.load(localStorage, UI.today());
+  // The account opened on the sign-in screen (account.js). Its key stays in this closure only.
+  const ACC = window.ACCOUNT || {};
+  delete window.ACCOUNT;
+  let session = { id: ACC.id, key: ACC.key };
+  const S = Store.forAccount(ACC, localStorage, UI.today());
+  if (ACC.hint) S.accountHint = ACC.hint;
+  if (ACC.adopt) Account.markAdopted(localStorage, ACC.id);
 
   const BUCKETS = { income: 'Income', expenses: 'Expenses', social: 'Social contributions', tax: 'Taxes', fees: 'Fees', retained: 'Kept in the company or set aside', none: 'Neither (moves money)' };
   const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['calendar', 'Calendar'], ['compare', 'Compare'], ['optimize', 'Optimise'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
 
   // ---------- saving ----------
-  let saveTimer = null;
-  function save() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try { localStorage.setItem(Store.KEY, JSON.stringify(S)); flash('Saved'); }
-      catch (e) { flash('Could not save: storage is full or blocked', true); }
-    }, 250);
+  // Each save encrypts the whole state; saves run one after another so an older one never lands last.
+  let saveTimer = null, queue = Promise.resolve();
+  function write() {
+    clearTimeout(saveTimer); saveTimer = null;
+    queue = queue.then(() => Account.save(localStorage, session, S))
+      .then(() => flash('Saved'), () => flash('Could not save: storage is full or blocked', true));
+    return queue;
   }
+  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(write, 250); }
+  window.addEventListener('pagehide', () => { if (saveTimer) write(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveTimer) write(); });
+  /** Change the account's code: re-encrypts the data under the new one. */
+  async function changeCode(code) {
+    await write();
+    session = await Account.changeCode(localStorage, session, code, S);
+    Account.rekey(session);
+    S.accountHint = String(code).slice(-2);
+    await write();
+  }
+  /** Delete this account from the browser and go back to the sign-in screen. */
+  function deleteAccount() { clearTimeout(saveTimer); saveTimer = null; queue.then(() => { Account.remove(localStorage, session); Account.signOut(); }); }
   function flash(text, bad) {
     const el = $('#saved'); if (!el) return;
     el.textContent = text; el.classList.toggle('bad', !!bad); el.classList.add('on');
@@ -23,9 +42,15 @@
   }
 
   // ---------- data ----------
-  const books = (opts) => Engine.aggregate(S, Object.assign({ year: S.year, project: S.basis === 'projection', today: UI.today() }, opts || {}));
+  /** Your own estimate for the year, as books (the dashboard's "Your estimate"). */
+  const estimateBooks = () => { const st = S.settings; return Engine.estimate({ income: st.estimate.income, expenses: st.estimate.expenses, vatRate: st.vatRegistered ? st.defaultVat : 0, hours: st.compare.hours }); };
+  /** The year's books on the chosen basis. opts.project (true or false) asks for entries, projected or not. */
+  const books = (opts) => (S.basis === 'estimate' && !(opts && 'project' in opts) ? estimateBooks()
+    : Engine.aggregate(S, Object.assign({ year: S.year, project: S.basis === 'projection', today: UI.today() }, opts || {})));
   const scenario = id => S.scenarios.find(x => x.id === (id || S.active)) || S.scenarios[0];
-  const result = (scn, a) => Engine.run(scn, a || books());
+  /** A scenario with your own figures (the profile) laid over its input values. Use it for every calculation. */
+  const effective = scn => Engine.applyProfile(scn, S.profile);
+  const result = (scn, a) => Engine.run(effective(scn), a || books());
   const years = () => {
     const ys = new Set([+UI.today().slice(0, 4), +S.year]);
     for (const e of [...S.income, ...S.expenses]) { const y = parseInt(String(e.date).slice(0, 4), 10); if (y) ys.add(y); }
@@ -183,6 +208,7 @@
     S.page = page;
     UI.setFormat(S.settings.locale, S.settings.currency);
     $('#nav').innerHTML = PAGES.map(([id, label]) => `<a href="#${id}"${id === page ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+    $('#acct').textContent = S.accountHint ? 'Account ••' + S.accountHint : '';
     $('#year').innerHTML = years().map(y => `<option${y === +S.year ? ' selected' : ''}>${y}</option>`).join('');
     const root = document.createElement('div');   // fresh element: no listeners left over from the last page
     root.className = 'view view-' + page;
@@ -190,7 +216,7 @@
     Views[page].render(root);
     topH();
     const cur = $('#nav [aria-current]'); if (cur && $('#nav').scrollWidth > $('#nav').clientWidth) $('#nav').scrollLeft = cur.offsetLeft - 16;
-    document.title = (PAGES.find(p => p[0] === page) || [, 'Accounting'])[1] + ' · Accounting';
+    document.title = (PAGES.find(p => p[0] === page) || [, page === 'setup' ? 'Setup' : 'Accounting'])[1] + ' · Accounting';
   }
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
   // Sticky elements sit just under the header, whose height changes on small screens.
@@ -198,6 +224,11 @@
   window.addEventListener('resize', topH);
   $('#year').addEventListener('change', e => { S.year = +e.target.value; save(); render(); });
 
-  window.App = { S, save, flash, books, scenario, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, BUCKETS, years };
+  /** Start the setup wizard again from its first question. */
+  function startSetup() { S.setup.step = 0; save(); go('setup'); }
+
+  if (ACC.isNew || ACC.adopt) write();   // a new account exists as soon as it is opened
+  if (!S.setup.done) history.replaceState(null, '', '#setup');   // a new account starts with the setup wizard
+  window.App = { S, save, write, changeCode, deleteAccount, startSetup, flash, books, estimateBooks, scenario, effective, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, regimeDialog, BUCKETS, years };
   render();
 })();

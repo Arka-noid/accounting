@@ -207,6 +207,21 @@
     };
   }
 
+  /**
+   * Books for a year from your own estimate instead of entries: { income, expenses, vatRate, hours }.
+   * Spread evenly over the months; the expenses count as fully deductible, in the category 'Other'.
+   */
+  function estimate(e) {
+    e = e || {};
+    const x = Math.max(+e.income || 0, 0), y = Math.max(+e.expenses || 0, 0), vat = x * Math.max(+e.vatRate || 0, 0) / 100;
+    const a = withExpense(withIncome(aggregate({ income: [], expenses: [] }, {}), x), y, 'Other', 100);
+    return Object.assign(a, {
+      vat, hours: Math.max(+e.hours || 0, 0), estimate: true,
+      months: Array.from({ length: 12 }, () => ({ income: x / 12, expenses: y / 12 })),
+      quarters: a.quarters.map(q => Object.assign({}, q, { collected: vat / 4, due: vat / 4, domestic: x / 4 }))
+    });
+  }
+
   /** How VAT applies to an invoice. Only 'domestic' charges VAT; the others carry a mention on the invoice instead. */
   const VAT_RULES = {
     domestic: { label: 'Domestic: charge VAT', short: '' },
@@ -346,6 +361,15 @@
   function withValues(scenario, over) {
     return Object.assign({}, scenario, { values: (scenario.values || []).map(v => v.key in over ? Object.assign({}, v, { value: over[v.key] }) : v) });
   }
+  /**
+   * The scenario with the account's own figures: a value of kind 'input' takes the figure in the
+   * profile ({ values: { key: number } }) when there is one, so facts about you hold in every scenario.
+   */
+  function applyProfile(scenario, profile) {
+    const p = (profile && profile.values) || {}, over = {};
+    for (const v of scenario.values || []) if (v.kind === 'input' && Object.prototype.hasOwnProperty.call(p, v.key) && Number.isFinite(+p[v.key])) over[v.key] = +p[v.key];
+    return Object.keys(over).length ? withValues(scenario, over) : scenario;
+  }
   const hasValue = (scenario, key) => (scenario.values || []).some(v => v.key === key);
   /** Books with a different income (excl. VAT); VAT and expenses keep their proportions. */
   const withIncome = (a, x) => Object.assign({}, a, { income: x, vat: a.income ? a.vat * x / a.income : 0 });
@@ -397,5 +421,5 @@
     return out;
   }
 
-  return { VAT_RULES, run, aggregate, withValues, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
+  return { VAT_RULES, run, aggregate, estimate, withValues, applyProfile, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });

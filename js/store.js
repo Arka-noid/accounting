@@ -13,7 +13,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const pad = n => String(n).padStart(2, '0');
 
-  const settings = () => ({ name: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice() });
+  const settings = () => ({ name: '', country: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice(), estimate: { income: 0, expenses: 0 } });
 
   /** Demo year: 12 invoices of 8 800 € (two not paid yet) and 5 400 € of expenses. */
   function demo(year) {
@@ -33,9 +33,11 @@
     return { income, expenses };
   }
 
-  function fresh(today) {
-    const year = +String(today).slice(0, 4);
-    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: true, notice: null, page: 'dashboard' }, demo(year));
+  /** A new state. With opts.empty: no demo entries (a new account, which the setup wizard fills in). */
+  function fresh(today, opts) {
+    const year = +String(today).slice(0, 4), empty = !!(opts && opts.empty);
+    return Object.assign({ version: 2, settings: settings(), year, basis: 'entries', scenarios: Presets.presets(), active: 'be-smart', demo: !empty, notice: null, page: 'dashboard', setup: { done: false, step: 0 }, profile: { values: {} } },
+      empty ? { income: [], expenses: [] } : demo(year));
   }
 
   /** Convert a first-version state (yearly totals, model templates) into a v2 state. */
@@ -52,6 +54,7 @@
       amount: +x.amount || 0, vat: 0, deductiblePct: x.deductiblePct == null ? 100 : +x.deductiblePct
     }));
     s.demo = false;
+    s.setup = { done: true, step: 0 };   // an existing user: no setup wizard
     const custom = (old.templates || []).filter(t => !t.builtin || t.modified);
     s.notice = 'Your invoices and expenses were moved to the new version (each yearly expense is dated 1 January). Scenarios are now built from line items, so ' +
       (custom.length ? custom.length + ' edited or custom template(s) from the old version could not be carried over; they are still saved in this browser.' : 'the old templates were replaced by the new presets.');
@@ -93,6 +96,21 @@
     };
   }
 
+  /** The input values (kind 'input') you had changed from the ready-made figures, active scenario first. */
+  function seedProfile(s) {
+    const values = {}, list = [...s.scenarios.filter(x => x.id === s.active), ...s.scenarios.filter(x => x.id !== s.active)];
+    for (const scn of list) {
+      const orig = scn.preset && Presets.preset(scn.preset);
+      if (!orig) continue;
+      for (const v of scn.values || []) {
+        if (v.kind !== 'input' || v.key in values) continue;
+        const d = orig.values.find(x => x.key === v.key);
+        if (d && (+v.value || 0) !== (+d.value || 0)) values[v.key] = +v.value || 0;
+      }
+    }
+    return values;
+  }
+
   /** Fill in anything missing (new presets, settings, categories). Never drops user data. */
   function repair(s, today) {
     const base = fresh(today);
@@ -102,6 +120,9 @@
     const c = s.settings.compare && typeof s.settings.compare === 'object' ? s.settings.compare : {};
     s.settings.compare = { hours: +c.hours > 0 ? +c.hours : 0, target: +c.target > 0 ? +c.target : 3000, picked: Array.isArray(c.picked) ? c.picked.filter(x => typeof x === 'string').slice(0, 6) : [], colors: c.colors && typeof c.colors === 'object' ? c.colors : {} };
     s.settings.optimize = optimizeSettings(s.settings.optimize, s.settings.compare);
+    const est = s.settings.estimate && typeof s.settings.estimate === 'object' ? s.settings.estimate : {};
+    s.settings.estimate = { income: Math.max(+est.income || 0, 0), expenses: Math.max(+est.expenses || 0, 0) };   // your own yearly figures, for the 'estimate' basis
+    if (!['', 'BE', 'ES', 'IT', 'other'].includes(s.settings.country)) s.settings.country = '';
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
@@ -116,6 +137,12 @@
           const l = pl.worth && (mine.lines || []).find(x => x.key === pl.key);
           if (l && !('worth' in l)) l.worth = pl.worth;
         }
+        // who fills a value in (you, the scenario, or the rules) follows the preset
+        for (const pv of p.values) {
+          const v = (mine.values || []).find(x => x.key === pv.key);
+          if (v) v.kind = pv.kind;
+          if (v && pv.unit === '' && v.unit === '€') v.unit = '';   // counts (children, months) were once saved as amounts
+        }
         // a special regime's conditions, notes and sources follow the preset; whether it is ticked stays yours
         for (const pv of p.values) {
           const v = pv.requires && (mine.values || []).find(x => x.key === pv.key);
@@ -125,8 +152,16 @@
     }
     for (const list of [s.income, s.expenses]) for (const e of list) if (!e.id) e.id = uid();
     if (!s.scenarios.some(x => x.id === s.active)) s.active = s.scenarios[0].id;
+    // facts about you, shared by every scenario: seeded from the figures you had changed in your scenarios (the active one first)
+    if (!s.profile || typeof s.profile !== 'object') s.profile = { values: seedProfile(s) };
+    const pv = s.profile.values && typeof s.profile.values === 'object' && !Array.isArray(s.profile.values) ? s.profile.values : {};
+    s.profile.values = {};
+    for (const k of Object.keys(pv)) if (Number.isFinite(+pv[k]) && pv[k] !== '' && pv[k] !== null) s.profile.values[k] = +pv[k];
     if (!s.year) s.year = base.year;
-    if (!s.basis) s.basis = 'entries';
+    if (!['entries', 'projection', 'estimate'].includes(s.basis)) s.basis = 'entries';
+    // a state saved before the setup wizard existed belongs to someone already set up
+    if (!s.setup || typeof s.setup !== 'object') s.setup = { done: true, step: 0 };
+    s.setup = { done: !!s.setup.done, step: Math.max(0, Math.floor(+s.setup.step || 0)) };
     s.version = 2;
     return s;
   }
@@ -143,5 +178,15 @@
     return repair(s, today);
   }
 
-  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings };
+  /**
+   * The state of an account just opened (see account.js): its saved data, or for a new account
+   * either the data saved in this browser before accounts existed (adopt) or an empty state.
+   */
+  function forAccount(acc, storage, today) {
+    if (acc && acc.state) return repair(acc.state, today);
+    if (acc && acc.adopt) return load(storage, today);
+    return repair(fresh(today, { empty: true }), today);
+  }
+
+  return { forAccount, KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings };
 });

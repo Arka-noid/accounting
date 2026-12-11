@@ -38,17 +38,19 @@
     const empty = !actual.count.income && !actual.count.expenses;
     root.innerHTML = `
       ${S.notice ? `<div class="banner"><p>${esc(S.notice)}</p><button type="button" data-act="dismiss">OK</button></div>` : ''}
+      ${!S.setup.done ? `<div class="banner"><p>Your setup is not finished: a few questions fill in what the scenarios need. You can change everything later.</p><button type="button" class="primary" data-act="setup">Continue the setup</button></div>` : ''}
       ${S.demo ? `<div class="banner"><p>You are looking at <b>demo data</b>. Replace it with your own invoices and expenses, or clear it to start empty.</p><button type="button" data-act="clear-demo">Clear demo data</button></div>` : ''}
       <div class="page-head"><h1>${esc(S.settings.name ? S.settings.name + ' · ' : '')}${S.year}</h1>
         <div class="seg-toggle" role="group" aria-label="Figures based on">
-          <button type="button" data-basis="entries" aria-pressed="${S.basis !== 'projection'}">Entries so far</button>
+          <button type="button" data-basis="entries" aria-pressed="${S.basis === 'entries'}">Entries so far</button>
           <button type="button" data-basis="projection" aria-pressed="${S.basis === 'projection'}">Projected full year</button>
+          <button type="button" data-basis="estimate" aria-pressed="${S.basis === 'estimate'}">Your estimate</button>
         </div></div>
-      ${empty ? `<div class="empty"><h2>Nothing booked in ${S.year} yet</h2><p>Add your first invoice or expense to see your year here.</p><p><a class="btn primary" href="#income">Add an invoice</a> <a class="btn" href="#expenses">Add an expense</a></p></div>` : ''}
-      <h2 class="section">Your books${S.basis === 'projection' && a.factor !== 1 ? ' <span class="muted">(projected to 12 months)</span>' : ''}</h2>
+      ${empty && S.basis !== 'estimate' ? `<div class="empty"><h2>Nothing booked in ${S.year} yet</h2><p>Add your first invoice or expense to see your year here.</p><p><a class="btn primary" href="#income">Add an invoice</a> <a class="btn" href="#expenses">Add an expense</a> <button type="button" data-act="estimate">Use an estimate instead</button></p></div>` : ''}
+      <h2 class="section">Your books${S.basis === 'projection' && a.factor !== 1 ? ' <span class="muted">(projected to 12 months)</span>' : ''}${a.estimate ? ' <span class="muted">(your estimate)</span> <button type="button" class="small" data-act="estimate">Change the estimate</button>' : ''}</h2>
       <div class="tiles">
-        ${tile('Income (excl. VAT)', money(a.income), actual.count.income + ' invoice' + (actual.count.income === 1 ? '' : 's'))}
-        ${tile('Expenses', money(a.expenses), actual.count.expenses + ' entr' + (actual.count.expenses === 1 ? 'y' : 'ies'))}
+        ${tile('Income (excl. VAT)', money(a.income), a.estimate ? 'your estimate for the year' : actual.count.income + ' invoice' + (actual.count.income === 1 ? '' : 's'))}
+        ${tile('Expenses', money(a.expenses), a.estimate ? 'your estimate for the year' : actual.count.expenses + ' entr' + (actual.count.expenses === 1 ? 'y' : 'ies'))}
         ${tile('Profit before tax', money(a.income - a.expenses), a.income ? percent((a.income - a.expenses) / a.income) + ' of income' : '')}
         ${tile('Unpaid invoices', money(actual.unpaid), actual.unpaidCount ? `<a href="#income">${actual.unpaidCount} waiting</a>` : 'All paid', actual.unpaidCount ? 'warn' : '')}
       </div>
@@ -57,7 +59,9 @@
       <div class="scenario-pick">
         <h2 class="section"><label for="dashScenario">With the scenario</label></h2>
         <select id="dashScenario">${App.scenarioOptions(scn.id)}</select>
-        <a class="btn" href="#scenarios">Edit scenarios</a>
+        <button type="button" class="primary" data-act="inputs">Your inputs</button>
+        <a class="btn" href="#scenarios">Scenario rules</a>
+        <button type="button" data-act="setup">Setup wizard</button>
       </div>
       ${scn.description ? `<p class="muted">${esc(scn.description)}</p>` : ''}
       ${App.regimesHtml(scn, r)}
@@ -79,13 +83,29 @@
 
     root.addEventListener('click', e => {
       const b = e.target.closest('button, tr[data-pick]'); if (!b) return;
-      if (b.dataset.basis) { S.basis = b.dataset.basis; App.save(); App.render(); }
+      if (b.dataset.basis === 'estimate' && !S.settings.estimate.income) estimateForm();
+      else if (b.dataset.basis) { S.basis = b.dataset.basis; App.save(); App.render(); }
+      else if (b.dataset.act === 'estimate') estimateForm();
+      else if (b.dataset.act === 'setup') App.startSetup();
       else if (b.dataset.pick) { S.active = b.dataset.pick; App.save(); App.render(); }
+      else if (b.dataset.act === 'inputs') Inputs.dialog(scn);
       else if (b.dataset.act === 'dismiss') { S.notice = null; App.save(); App.render(); }
       else if (b.dataset.act === 'clear-demo' && confirm('Remove all demo invoices and expenses?')) { S.income = []; S.expenses = []; S.demo = false; App.save(); App.render(); }
     });
     App.bindRegimes(root, scn);
     root.querySelector('#dashScenario').addEventListener('change', e => { S.active = e.target.value; App.save(); App.render(); });
+  }
+
+  /** Your own figures for the year, used when there are no entries yet (or to plan ahead). */
+  async function estimateForm() {
+    const S = App.S, e = S.settings.estimate;
+    const out = await UI.form('Your estimate for the year', [
+      { key: 'income', label: 'What you expect to invoice this year, excl. VAT (€)', type: 'number', wide: true, help: 'For an employer of record: what the company spends on you in a year.' },
+      { key: 'expenses', label: 'Your expected professional expenses for the year (€)', type: 'number', wide: true }
+    ], { income: e.income || '', expenses: e.expenses || '' }, { submit: 'Use this estimate' });
+    if (!out) return;
+    S.settings.estimate = { income: Math.max(out.income, 0), expenses: Math.max(out.expenses, 0) };
+    S.basis = 'estimate'; App.save(); App.render();
   }
 
   (window.Views = window.Views || {}).dashboard = { render };
