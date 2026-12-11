@@ -29,6 +29,11 @@
     it_buoni: { t: 'Informazione Fiscale: meal vouchers 2026, 10 € exemption for electronic vouchers', u: 'https://www.informazionefiscale.it/Buoni-pasto-novita-legge-bilancio-2026-cosa-cambia', k: 'secondary' },
     it_fringe: { t: 'Leggi oggi: fringe benefits 2026, rules and limits (1 000 € / 2 000 €)', u: 'https://www.leggioggi.it/fringe-benefitaziendali-2026-regole-di-quest-anno/', k: 'secondary' },
     it_car: { t: 'Sicurauto: fringe benefit for company cars 2026 (ACI cost tables, 10 / 20 / 50 %)', u: 'https://www.sicurauto.it/news/attualita-e-curiosita/fringe-benefit-le-nuove-tabelle-aci/', k: 'secondary' },
+    be_ps: { t: 'FPS Finance: pension savings (30 % up to 1 050 €, 25 % up to 1 350 € for 2026)', u: 'https://fin.belgium.be/fr/particuliers/avantages-fiscaux/epargne-pension', k: 'official' },
+    be_cgt: { t: 'CMS: Belgium, new 10 % tax on capital gains on financial assets from 2026', u: 'https://cms.law/en/int/expert-guides/cross-border-tax-forecast-2026/belgium', k: 'secondary' },
+    be_children: { t: 'Ligue des familles: tax-free amount and supplements for children (assessment year 2026)', u: 'https://liguedesfamilles.be/storage/44304/20260511-etude-augmentation-quotit%C3%A9-exempt%C3%A9e-def.pdf', k: 'secondary' },
+    es_pp: { t: 'VidaCaixa: pension plan reduction limits (1 500 € individual, 8 500 € employer)', u: 'https://www.vidacaixa.es/es/articulos/jubilacion-y-pensiones/desgravar-plan-pensiones', k: 'secondary' },
+    it_pp: { t: 'Investire Oggi: supplementary pension deduction limit raised to 5 300 € from 2026', u: 'https://www.investireoggi.it/previdenza-complementare-dal-2026-sale-il-limite-deducibile-dei-contributi-versati/', k: 'secondary' },
     be_starter: { t: 'Securex: reduced minimum contributions for first-time starters (primostarters)', u: 'https://www.securex.be/fr/lex4you/independant/droits-et-obligations/independant-a-titre-principal/obligations-d-un-independant-a-titre-principal/payer-des-cotisations-sociales/comment-sont-calculees-les-cotisations-sociales/cotisations-minimum-reduites-(primostarters)', k: 'secondary' },
     be_side: { t: 'UCM: main or side activity (rates, contributions)', u: 'https://www.ucm.be/documents/je-demarre/note-dinfo-principal-ou-complementaire', k: 'secondary' },
     be_p215: { t: 'Partena: art. 215 conditions', u: 'https://www.partena-professional.be/fr/node/22729', k: 'secondary' },
@@ -91,10 +96,15 @@
   const BE_SOC = [[75024.54, 20.5], [110562.42, 14.16], [null, 0]];
   const BE_PERSONAL = () => [
     V('exempt', 'Tax-free amount', 11180), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
-    V('communal', 'Municipal surcharge', 7, '%'), V('other_income', 'Other taxable income this year (salary, pension)', 0)
+    V('communal', 'Municipal surcharge', 7, '%'), V('other_income', 'Other taxable income this year (salary, pension)', 0),
+    ...beHousehold()
   ];
+  const beHousehold = () => sect('Household', [
+    V('children', 'Children in your household', 0, ''), V('child_amt_1', 'Extra tax-free amount, 1 child', 1980), V('child_amt_2', 'Extra tax-free amount, 2 children', 5110),
+    V('child_amt_3', 'Extra tax-free amount, 3 children', 11440), V('child_amt_more', 'Extra tax-free amount per child beyond 3', 7070)
+  ]);
   const beIncomeTax = (key, label, base, src) => sub(key, label, 'tax',
-    scale(base, BE_TAX, { allowance: 'exempt + extra_exempt', stackOn: 'other_income', surcharge: 'communal' }),
+    scale(base, BE_TAX, { allowance: 'exempt + extra_exempt + if(children <= 0, 0, if(children == 1, child_amt_1, if(children == 2, child_amt_2, if(children == 3, child_amt_3, child_amt_3 + (children - 3) * child_amt_more))))', stackOn: 'other_income', surcharge: 'communal' }),
     { sources: src || ['be_rates'], note: 'Art. 130–131 CIR 92. Other taxable income is added below this income, so it raises your rate.' });
   const ES_STATE = [[12450, 9.5], [20200, 12], [35200, 15], [60000, 18.5], [300000, 22.5], [null, 24.5]];
   const ES_REGION = [[12450, 9.5], [20200, 12], [35200, 15], [60000, 18.5], [null, 22.5]];
@@ -138,7 +148,8 @@
   const BE_SELF_VALUES = () => [
     V('accountant', 'Accountant per year', 1500),
     yesno('use_flat_rate', 'Use the flat-rate deduction instead of real expenses'), V('flat_cap', 'Flat-rate deduction cap', 5340),
-    V('soc_fund_fee', 'Social fund management fee', 4.05, '%')
+    V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
+    ...extraValues('BE')
   ];
   const beSelfLines = social => [
     invoiced(),
@@ -147,8 +158,9 @@
     social,
     info('flat_rate', 'Flat-rate deduction', scale('if(use_flat_rate, taxable_income, 0)', [[7720, 28.7], [15340, 10], [25530, 5], [null, 3]], { cap: 'flat_cap' }), { hideZero: true, sources: ['be_prof'], note: 'Art. 51 CIR 92. Used instead of real expenses when "use flat rate" is 1.' }),
     info('taxable_income', 'Taxable income', fx('invoiced - accountant_fee - if(use_flat_rate, flat_rate, prof_expenses) - social')),
-    beIncomeTax('income_tax', 'Income tax', 'taxable_income'),
+    beIncomeTax('income_tax', 'Income tax', 'taxable_income + extra_taxable'),
     nondeductible(),
+    ...extraLines('BE', { taxExpr: 'income_tax' }),
     keep()
   ];
 
@@ -181,7 +193,7 @@
     info('total_income', 'Total income for IRPEF', fx(`${base} + other_income`)),
     ...creditLines,
     info('irpef_gross', 'IRPEF before tax credits', scale(base, IT_IRPEF, { stackOn: 'other_income' }), { sources: ['it_tuir', 'it_irpef'], note: 'Art. 11 TUIR: 23 % up to 28 000 €, 33 % up to 50 000 € (2026 budget law), 43 % above.' }),
-    sub('irpef', 'IRPEF (income tax) after tax credits', 'tax', fx(`max(irpef_gross - (${credits}), 0)`), { sources: ['it_tuir'] }),
+    sub('irpef', 'IRPEF (income tax) after tax credits', 'tax', fx(`max(irpef_gross - (${credits}) - family_credit, 0)`), { sources: ['it_tuir'] }),
     sub('surcharges', 'Regional and municipal surcharges', 'tax', fx(`if(irpef > 0, (${base}) * (regional + municipal) / 100, 0)`), { hideZero: true, note: 'Your region and municipality set these rates (regions use their own brackets, about 1.23–3.33 %); edit them to match where you live.' })
   ];
 
@@ -190,7 +202,7 @@
     V('contract_gross', 'Gross salary in your contract (0 = work it out from your income entries)', 0),
     V('eor_fee_month', 'EOR fee per month, in € (Rippling quotes about $499–599)', 520)
   ];
-  const eorBudget = extra => add('budget', 'What the company spends on you', 'income', fx(`if(contract_gross > 0, contract_gross + employer_costs + eor_fee${extra || ''}, income)`),
+  const eorBudget = extra => add('budget', 'What the company spends on you', 'income', fx(`if(contract_eur > 0, contract_eur + employer_costs + eor_fee${extra || ''}, income)`),
     { note: 'By default, your income entries: what the company would pay if you invoiced it yourself. With a contract gross salary, that salary plus the employer costs and the EOR fee.' });
   const eorFee = () => sub('eor_fee', 'EOR fee (paid by the company to Rippling)', 'fees', { type: 'fixed', amount: 'eor_fee_month', per: 'month' },
     { sources: ['eor_rippling', 'eor_price'], note: 'Billed to the US company, not taken from your pay. It is here so the scenario compares with invoicing the same budget yourself; set it to 0 to see only the payroll.' });
@@ -233,7 +245,7 @@
     cost('car_own_paid', 'Company car: what you pay yourself', 'car_own'),
     beCarAtn(),
     info('ho_excess', 'Home-office allowance above the tax-free ceiling', fx('max(ho_paid - ho_cap, 0)'), { hideZero: true }),
-    info('extra_taxable', 'Benefits added to your taxable pay', fx('max(car_atn - car_own, 0) + ho_excess'), { hideZero: true })
+    info('benefits_taxable', 'Benefits added to your taxable pay', fx('max(car_atn - car_own, 0) + ho_excess'), { hideZero: true })
   ];
   const beSrlValues = () => sect(BEN, [
     ...beCarValues(), V('car_deduct_pct', 'Company car: part of the costs the company can deduct', 100, '%'),
@@ -249,7 +261,7 @@
   ];
   const beSrlPersonalLines = () => [
     beCarAtn(),
-    info('extra_taxable', 'Benefits added to your taxable pay', fx('car_atn'), { hideZero: true })
+    info('benefits_taxable', 'Benefits added to your taxable pay', fx('car_atn'), { hideZero: true })
   ];
 
   // Spain
@@ -268,7 +280,7 @@
   const esBenefitPersonalLines = () => [
     cost('car_own_paid', 'Company car: what you pay yourself', 'car_own'),
     info('car_benefit', 'Company car: value of the private use', fx('max(car_price * car_value_pct / 100 - car_own, 0)'), { hideZero: true, sources: ['es_lirpf', 'es_kind'], note: 'Art. 43 Ley 35/2006: 20 % of the purchase price a year for a car you may also use privately. Social security contributions on the taxable part are not modelled.' }),
-    info('extra_taxable', 'Benefits added to your taxable pay', fx('meal_days * max(meal_face - meal_exempt, 0) + max(health_premium - health_exempt, 0) + car_benefit'), { hideZero: true })
+    info('benefits_taxable', 'Benefits added to your taxable pay', fx('meal_days * max(meal_face - meal_exempt, 0) + max(health_premium - health_exempt, 0) + car_benefit'), { hideZero: true })
   ];
 
   // Italy
@@ -288,8 +300,74 @@
     cost('car_own_paid', 'Company car: what you pay yourself', 'car_own'),
     info('car_benefit', 'Company car: fringe benefit', fx('max(car_km_cost * car_km * car_pct / 100 - car_own, 0)'), { hideZero: true, sources: ['it_car', 'it_tuir'], note: 'Art. 51 par. 4 TUIR: a share of the ACI cost for 15 000 km, set by the type of engine (rules for cars assigned from 2025). Check the ACI table for your exact model. INPS contributions on it are not modelled.' }),
     info('fringe_taxable', 'Fringe benefits above the tax-free limit', fx('if(fringe_amount > if(fringe_children, fringe_limit_children, fringe_limit), fringe_amount, 0)'), { hideZero: true }),
-    info('extra_taxable', 'Benefits added to your taxable pay', fx('buoni_days * max(buoni_face - buoni_exempt, 0) + fringe_taxable + car_benefit'), { hideZero: true })
+    info('benefits_taxable', 'Benefits added to your taxable pay', fx('buoni_days * max(buoni_face - buoni_exempt, 0) + fringe_taxable + car_benefit'), { hideZero: true })
   ];
+
+  // ---------- Other income, savings, equity pay and cross-border (optional blocks, 0 until filled in) ----------
+  const OTH = 'Other income, savings and equity';
+  const ES_SAVINGS = [[6000, 19], [50000, 21], [200000, 23], [300000, 27], [null, 30]];
+  /** Values shared by every country: other income received, pension saving, replacement income, tax paid abroad, months in the country. */
+  const extraValues = (cc, o) => sect(OTH, [
+    V('rent_received', 'Rental income received per year (after the costs you pay)', 0), V('div_received', 'Dividends and interest received per year', 0), V('gain_realised', 'Capital gains realised per year (shares, funds, crypto)', 0),
+    V('benefit_monthly', 'Sickness, unemployment or other replacement income per month', 0), V('benefit_months', 'Months you receive it', 0, ''),
+    V('pension_personal', 'Your own pension saving per year (' + { BE: 'pension savings', ES: 'pension plan', IT: 'supplementary pension fund' }[cc] + ')', 0),
+    V('foreign_tax_paid', 'Income tax already paid abroad on income in your entries', 0), V('months_here', 'Months you live in the country this year', 12, ''),
+    ...(cc === 'BE' ? [V('rent_taxable', 'Rental income: taxable amount (indexed cadastral income × 1.4 if let to a tenant)', 0), V('div_tax_pct', 'Dividends and interest: withholding tax', 30, '%'),
+      V('gain_exempt', 'Capital gains: yearly exemption', 10000), V('gain_tax_pct', 'Capital gains: tax rate', 10, '%'),
+      V('ps_rate1', 'Pension savings: tax reduction on the first band', 30, '%'), V('ps_cap1', 'Pension savings: first band', 1050), V('ps_rate2', 'Pension savings: tax reduction on the second band', 25, '%'), V('ps_cap2', 'Pension savings: ceiling', 1350)] : []),
+    ...(cc === 'ES' ? [V('rent_reduction_pct', 'Rental income: reduction for a home let as a main residence', 60, '%'), V('pp_cap', 'Pension plan: yearly deduction limit', 1500),
+      yesno('joint_filing', 'Joint tax return (married)'), V('joint_reduction', 'Joint return: reduction of the taxable base', 3400)] : []),
+    ...(cc === 'IT' ? [yesno('cedolare', 'Rental income: flat tax (cedolare secca) instead of IRPEF', 1), V('cedolare_pct', 'Flat tax on rental income', 21, '%'), V('div_tax_pct', 'Dividends and interest: tax', 26, '%'),
+      V('gain_tax_pct', 'Capital gains: tax rate (higher for crypto)', 26, '%'), V('pp_cap', 'Supplementary pension: yearly deduction limit', 5300), V('family_credit', 'Tax credit for spouse and children (from your payslip or the Agenzia delle Entrate table)', 0)] : []),
+    ...(o && o.equity ? [V('rsu_vest', 'Shares or options of a foreign employer: value at vesting', 0), V('rsu_social_pct', 'Equity pay: social contributions on it', 0, '%')] : []),
+    ...(o && o.fx ? [V('contract_foreign', 'Contract salary in a foreign currency (replaces the gross salary above when above 0)', 0, ''), V('contract_fx', 'Exchange rate: euros per unit of that currency', 0.86, '')] : [])
+  ]);
+  const extraLines = (cc, o) => {
+    const tax = o.taxExpr, L = [];
+    L.push(
+      add('rent_in', 'Rental income received', 'income', fx('rent_received'), { hideZero: true }),
+      add('div_in', 'Dividends and interest received', 'income', fx('div_received'), { hideZero: true }),
+      add('gain_in', 'Capital gains realised', 'income', fx('gain_realised'), { hideZero: true }),
+      add('benefit_in', 'Replacement income (sickness, unemployment)', 'income', fx('benefit_monthly * benefit_months'), { hideZero: true, note: 'Taxed with your other income. Taxes on replacement income are often withheld at source: the line below is the final tax.' })
+    );
+    if (o.equity) L.push(
+      add('rsu_in', 'Shares or options of the foreign employer, value at vesting', 'income', fx('rsu_vest'), { hideZero: true, note: 'Taxed as employment income when they vest. If the employer sells shares to cover the withholding, that tax is already inside this amount.' }),
+      sub('rsu_social', 'Social contributions on equity pay', 'social', fx('rsu_vest * rsu_social_pct / 100'), { hideZero: true, note: 'Whether social contributions apply depends on who pays the equity and the country: ask your EOR.' })
+    );
+    if (cc === 'BE') L.push(
+      sub('div_withheld', 'Withholding tax on dividends and interest', 'tax', fx('div_received * div_tax_pct / 100'), { hideZero: true }),
+      sub('gain_tax', 'Tax on capital gains', 'tax', fx('max(gain_realised - gain_exempt, 0) * gain_tax_pct / 100'), { hideZero: true, sources: ['be_cgt'], note: 'New 10 % tax on realised gains on financial assets from 2026, with a yearly exemption: confirm the exemption and which assets are covered.' }),
+      info('ps_relief_max', 'Pension savings: tax reduction', fx('if(pension_personal <= 0, 0, if(pension_personal <= ps_cap1, pension_personal * ps_rate1 / 100, min(pension_personal, ps_cap2) * ps_rate2 / 100))'), { hideZero: true, sources: ['be_ps'] }),
+      add('ps_relief', 'Pension savings: tax reduction used', 'tax', fx('min(ps_relief_max, ' + tax + ')'), { hideZero: true, sources: ['be_ps'] }),
+      info('other_taxable', 'Other income added to your taxable pay', fx('rent_taxable + benefit_in' + (o.equity ? ' + rsu_vest' : '')), { hideZero: true })
+    );
+    if (cc === 'ES') L.push(
+      sub('savings_tax', 'Tax on dividends, interest and capital gains (savings scale)', 'tax', scale('div_received + gain_realised', ES_SAVINGS), { hideZero: true, sources: ['es_savings'], note: 'Art. 66 and 76 Ley 35/2006.' }),
+      info('pension_deduction', 'Pension plan: deduction from your taxable base', fx('min(pension_personal, pp_cap)'), { hideZero: true, sources: ['es_pp'], note: 'Individual plans reduce the taxable base by up to 1 500 € (or 30 % of your work income if lower). Employer contributions to a company plan allow 8 500 € more: not modelled.' }),
+      info('joint_red', 'Joint return: reduction of the taxable base', fx('if(joint_filing, joint_reduction, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 84 Ley 35/2006. Put your spouse\'s income under other taxable income.' }),
+      info('other_taxable', 'Other income added to your taxable base', fx('rent_received * (100 - rent_reduction_pct) / 100 + benefit_in' + (o.equity ? ' + rsu_vest' : '') + ' - pension_deduction - joint_red'), { hideZero: true, sources: ['es_lirpf'], note: 'Rental of a home to a tenant: art. 23 Ley 35/2006 reduces it by 60 %.' })
+    );
+    if (cc === 'IT') L.push(
+      sub('rent_flat', 'Flat tax on rental income (cedolare secca)', 'tax', fx('if(cedolare, rent_received * cedolare_pct / 100, 0)'), { hideZero: true, sources: ['it_tuir'] }),
+      sub('div_withheld', 'Tax on dividends and interest', 'tax', fx('div_received * div_tax_pct / 100'), { hideZero: true, sources: ['it_div'] }),
+      sub('gain_tax', 'Tax on capital gains', 'tax', fx('gain_realised * gain_tax_pct / 100'), { hideZero: true, note: 'Check the rate for crypto-assets and for government bonds (12.5 %).' }),
+      info('pension_deduction', 'Supplementary pension: deduction from your taxable income', fx('min(pension_personal, pp_cap)'), { hideZero: true, sources: ['it_pp'] }),
+      info('other_taxable', 'Other income added to your taxable income', fx('if(cedolare, 0, rent_received) + benefit_in' + (o.equity ? ' + rsu_vest' : '') + ' - pension_deduction'), { hideZero: true })
+    );
+    L.push(sub('pension_paid', 'Your own pension saving', 'retained', fx('pension_personal'), { hideZero: true, note: 'Set aside for your retirement.' }));
+    L.push(
+      sub('foreign_tax', 'Income tax paid abroad', 'tax', fx('foreign_tax_paid'), { hideZero: true }),
+      add('foreign_credit', 'Credit for the tax paid abroad', 'tax', fx('min(foreign_tax_paid, ' + tax + ')'), { hideZero: true, note: 'The tax paid abroad is credited against the tax here, up to the tax here on that income (treaty rules vary: ask an adviser for the exact method).' }),
+      info('resident_ok', 'You live here at least 183 days', fx('months_here >= 6'), { display: 'yesno', hideZero: true, note: 'The usual test for tax residence. If you moved during the year, income earned before the move may belong to another country: enter only the income that is taxed here.' }),
+      info('extra_taxable', 'Extra taxable pay (benefits, other income, deductions)', fx((o.benefits ? 'benefits_taxable + ' : '') + 'other_taxable'), { hideZero: true })
+    );
+    if (o.fx) L.push(
+      info('contract_eur', 'Contract gross salary in euros', fx('if(contract_foreign > 0, contract_foreign * contract_fx, contract_gross)'), { hideZero: true, note: 'A salary in a foreign currency at the exchange rate you entered.' }),
+      info('fx_exposure', 'Gross salary change for a 10 % move of the exchange rate', fx('contract_foreign * contract_fx * 0.1'), { hideZero: true })
+    );
+    return L;
+  };
+  const orderValues = list => [...list.filter(v => !v.section), ...list.filter(v => v.section)];
 
   const PRESETS = [
     {
@@ -301,7 +379,8 @@
         V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
         V('coop_share', 'Cooperative share per year (refundable)', 30),
-        ...BE_PERSONAL()
+        ...BE_PERSONAL(),
+        ...extraValues('BE')
       ],
       lines: [
         invoiced(),
@@ -312,11 +391,12 @@
         subtotal('gross', 'Gross salary'),
         sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross'), { sources: ['smart_example'] }),
         subtotal('taxable', 'Taxable salary'),
-        beIncomeTax('income_tax', 'Income tax for the year (estimate)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
+        beIncomeTax('income_tax', 'Income tax for the year (estimate)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap) + extra_taxable', ['be_rates', 'be_prof']),
         info('withholding_rate', 'Withholding rate Smart suggests', { type: 'scale', mode: 'band', base: '(taxable + other_income) / 12', brackets: [[1000, 11.11], [1200, 12], [1300, 13], [1500, 15], [1700, 17], [1900, 20], [2000, 21], [2250, 24], [3000, 29], [3500, 32], [4000, 34], [5000, 37], [6000, 40], [8000, 42], [null, 44]] }, { display: 'percent', sources: ['smart_guide'], note: 'From Smart\'s table, by average monthly taxable income from all sources. The withholding is an advance: the tax line above is what you finally owe.' }),
         info('withheld_month', 'Withheld from each monthly salary', fx('taxable / 12 * withholding_rate / 100')),
         sub('not_reimbursed', 'Expenses Smart does not reimburse', 'expenses', data('expenses', 'amount', ['Home office']), { hideZero: true, note: 'Paid from your net salary, with no tax saving.' }),
         sub('coop', 'Smart cooperative share', 'fees', fixed('coop_share'), { sources: ['smart_brochure'], note: '30 € a year, refunded at cost when you leave the cooperative.' }),
+        ...extraLines('BE', { taxExpr: 'income_tax' }),
         keep()
       ]
     },
@@ -349,7 +429,8 @@
         V('side_threshold', 'Income below which no contributions are due', 1922.16),
         V('other_income', 'Other taxable income this year (your salary or pension)', 30000),
         V('exempt', 'Tax-free amount', 11180), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
-        V('communal', 'Municipal surcharge', 7, '%')
+        V('communal', 'Municipal surcharge', 7, '%'),
+        ...beHousehold()
       ],
       lines: beSelfLines(sub('social', 'Social contributions (incl. fund fee)', 'social', scale('if(taxable_income >= side_threshold, taxable_income, 0)', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti', 'be_side'], note: 'Side activity: nothing below the threshold, then the same rates as a main activity (20.5 % up to the first threshold), with no minimum base. If your self-employed income grows above your employment income, your fund may treat it as a main activity.' }))
     },
@@ -362,7 +443,8 @@
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
         ...beExpatValues('Your employer must be the one that recruits you and applies for you.'),
         ...beBenefitValues(),
-        ...BE_PERSONAL()
+        ...BE_PERSONAL(),
+        ...extraValues('BE', { taxExpr: 'income_tax', benefits: true, equity: true })
       ],
       lines: [
         add('budget', 'What the employer spends on you', 'income', data('income')),
@@ -375,6 +457,7 @@
         info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt + extra_taxable')),
         beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
         beSpecialSoc(),
+        ...extraLines('BE', { taxExpr: 'income_tax', benefits: true, equity: true }),
         keep()
       ]
     },
@@ -390,7 +473,8 @@
         V('dir_flat_pct', 'Director flat-rate expenses', 3, '%'), V('dir_flat_cap', 'Director flat-rate cap', 3200),
         V('soc_min_base', 'Minimum income base for social contributions', 17374.08), V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
         ...beSrlValues(),
-        ...BE_PERSONAL()
+        ...BE_PERSONAL(),
+        ...extraValues('BE', { taxExpr: 'director_tax', benefits: true })
       ],
       lines: [
         invoiced(),
@@ -411,6 +495,7 @@
         ...beSrlPersonalLines(),
         info('director_taxable', 'Your taxable pay', fx('director_pay - director_social + extra_taxable')),
         beIncomeTax('director_tax', 'Your income tax', 'director_taxable - min(director_taxable * dir_flat_pct / 100, dir_flat_cap)', ['be_rates', 'be_dir']),
+        ...extraLines('BE', { taxExpr: 'director_tax', benefits: true }),
         keep()
       ]
     },
@@ -424,7 +509,8 @@
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
         ...beExpatValues('With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.'),
         ...beBenefitValues(),
-        ...BE_PERSONAL()
+        ...BE_PERSONAL(),
+        ...extraValues('BE', { taxExpr: 'income_tax', benefits: true, equity: true, fx: true })
       ],
       lines: [
         eorBudget(' + benefits_total'),
@@ -438,6 +524,7 @@
         info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt + extra_taxable')),
         beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
         beSpecialSoc(),
+        ...extraLines('BE', { taxExpr: 'income_tax', benefits: true, equity: true, fx: true }),
         keep()
       ]
     },
@@ -459,7 +546,8 @@
         }),
         V('flat_fee_monthly', 'Tarifa plana per month', 88.64),
         V('difficult_pct', 'Hard-to-justify expenses', 5, '%'), V('difficult_cap', 'Hard-to-justify cap', 2000),
-        ...ES_PERSONAL()
+        ...ES_PERSONAL(),
+        ...extraValues('ES')
       ],
       lines: [
         invoiced(),
@@ -470,10 +558,11 @@
         sub('cuota', 'RETA cuota', 'social', fx('if(tarifa_plana, flat_fee_monthly * 12, reta_base * cuota_rate / 100 * 12)'), { sources: ['es_ss', 'es_orden'], note: 'Real Decreto-ley 13/2022 · Orden PJC/297/2026.' }),
         subtotal('net_yield', 'Net yield (rendimiento neto)'),
         info('hard_to_justify', 'Hard-to-justify expenses', fx('min(max(net_yield, 0) * difficult_pct / 100, difficult_cap)'), { sources: ['es_eds'], note: 'Art. 30 RIRPF.' }),
-        info('tax_base', 'Taxable base', fx('max(net_yield - hard_to_justify, 0)')),
+        info('tax_base', 'Taxable base', fx('max(net_yield - hard_to_justify + extra_taxable, 0)')),
         esFamily(),
         ...esIrpf('tax_base'),
         nondeductible(),
+        ...extraLines('ES', { taxExpr: 'irpf_state + irpf_regional' }),
         keep()
       ]
     },
@@ -487,7 +576,8 @@
         V('payout_pct', 'Profit paid out as dividends', 100, '%'), V('company_year', 'Financial year of the company', 3, ''),
         V('new_company_rate', 'Corporate tax, new company', 15, '%'), V('new_company_years', 'New-company rate applies for years', 2, ''),
         ...esBenefitValues(),
-        ...ES_PERSONAL()
+        ...ES_PERSONAL(),
+        ...extraValues('ES', { taxExpr: 'irpf_state + irpf_regional', benefits: true })
       ],
       lines: [
         invoiced(),
@@ -509,6 +599,7 @@
         esFamily(),
         info('salary_base', 'Taxable salary', fx('max(director_pay - cuota_personal - work_expenses + extra_taxable, 0)')),
         ...esIrpf('salary_base'),
+        ...extraLines('ES', { taxExpr: 'irpf_state + irpf_regional', benefits: true }),
         keep()
       ]
     },
@@ -536,7 +627,8 @@
         }),
         V('beckham_rate', 'Beckham law rate', 24, '%'), V('beckham_cap', 'Beckham law rate applies up to', 600000), V('beckham_top', 'Beckham law rate above that', 47, '%'),
         ...esBenefitValues(),
-        ...ES_PERSONAL()
+        ...ES_PERSONAL(),
+        ...extraValues('ES', { taxExpr: 'irpf_state + irpf_regional', benefits: true, equity: true, fx: true })
       ],
       lines: [
         eorBudget(' + benefits_total'),
@@ -552,6 +644,7 @@
         esFamily(),
         ...esIrpf('tax_base').map(l => Object.assign(l, { hideZero: true })),
         sub('beckham_tax', 'Tax under the Beckham law', 'tax', fx('if(beckham, min(gross + extra_taxable, beckham_cap) * beckham_rate / 100 + max(gross + extra_taxable - beckham_cap, 0) * beckham_top / 100, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 93 Ley 35/2006: the year you become resident and the next five, if you were not resident in Spain in the previous five years. Apply within six months of registering with Social Security. No personal minimum or deductions.' }),
+        ...extraLines('ES', { taxExpr: 'irpf_state + irpf_regional', benefits: true, equity: true, fx: true }),
         keep()
       ]
     },
@@ -572,6 +665,7 @@
           sources: ['it_forf_law', 'it_forf']
         }),
         V('startup_rate', 'Start-up rate', 5, '%'),
+        yesno('insured_elsewhere', 'You already pay into another compulsory pension scheme (employee, pensioner)'), V('inps_rate_other', 'INPS rate if insured elsewhere', 24, '%'),
         V('inps_rate', 'INPS Gestione Separata rate', 26.07, '%'), V('inps_cap', 'INPS maximum income base', 122295),
         V('limit', 'Revenue limit for the regime', 85000),
         V('commercialista', 'Accountant (commercialista) per year', 1000), V('stamp_duty', 'Stamp duty on invoices (2 € each)', 24)
@@ -580,7 +674,7 @@
         invoiced(),
         info('within_limit', 'Revenue within the limit of the regime', fx('invoiced <= limit'), { display: 'yesno', sources: ['it_forf_law', 'it_forf'], note: 'Between 85 000 € and 100 000 € you leave the regime the next year; above 100 000 € you leave it at once and the year is taxed under the ordinary rules (see Partita IVA, ordinary regime).' }),
         info('flat_income', 'Taxable income: revenue × coefficient', fx('invoiced * coefficient / 100'), { sources: ['it_forf_law'], note: 'Art. 1 par. 64 L. 190/2014. Real expenses are not deducted: the coefficient stands in for them.' }),
-        sub('inps', 'INPS Gestione Separata', 'social', pct('inps_rate', 'flat_income', { maxBase: 'inps_cap' }), { sources: ['it_gs', 'it_gs_values'], note: 'Craftsmen and traders pay into the Gestione Artigiani e Commercianti instead (about 24 % with a fixed minimum, which flat-rate taxpayers can cut by 35 %).' }),
+        sub('inps', 'INPS Gestione Separata', 'social', pct('if(insured_elsewhere, inps_rate_other, inps_rate)', 'flat_income', { maxBase: 'inps_cap' }), { sources: ['it_gs', 'it_gs_values'], note: 'Craftsmen and traders pay into the Gestione Artigiani e Commercianti instead (about 24 % with a fixed minimum, which flat-rate taxpayers can cut by 35 %).' }),
         sub('substitute_tax', 'Substitute tax (imposta sostitutiva)', 'tax', pct('if(startup, startup_rate, tax_rate)', 'max(flat_income - inps, 0)'), { sources: ['it_forf_law', 'it_forf'], note: 'Replaces IRPEF and the regional and municipal surcharges. The INPS contributions you pay are deducted first.' }),
         sub('real_expenses', 'Your expenses (not deductible in this regime)', 'expenses', data('expenses'), { hideZero: true }),
         sub('commercialista_fee', 'Accountant (commercialista)', 'fees', fixed('commercialista')),
@@ -594,20 +688,23 @@
       values: [
         V('commercialista', 'Accountant (commercialista) per year', 2000),
         V('inps_rate', 'INPS Gestione Separata rate', 26.07, '%'), V('inps_cap', 'INPS maximum income base', 122295),
-        ...itImpatriati(), ...IT_PERSONAL()
+        ...itImpatriati(), ...IT_PERSONAL(),
+        yesno('insured_elsewhere', 'You already pay into another compulsory pension scheme (employee, pensioner)'), V('inps_rate_other', 'INPS rate if insured elsewhere', 24, '%'),
+        ...extraValues('IT')
       ],
       lines: [
         invoiced(),
         sub('prof_expenses', 'Professional expenses (deductible part)', 'expenses', data('expenses', 'deductible'), { sources: ['it_tuir'], note: 'Art. 54 TUIR.' }),
         sub('commercialista_fee', 'Accountant (commercialista)', 'fees', fixed('commercialista')),
         subtotal('prof_income', 'Professional income'),
-        sub('inps', 'INPS Gestione Separata', 'social', pct('inps_rate', 'max(prof_income, 0)', { maxBase: 'inps_cap' }), { sources: ['it_gs', 'it_gs_values'] }),
+        sub('inps', 'INPS Gestione Separata', 'social', pct('if(insured_elsewhere, inps_rate_other, inps_rate)', 'max(prof_income, 0)', { maxBase: 'inps_cap' }), { sources: ['it_gs', 'it_gs_values'] }),
         itImpatriatiLine('prof_income - inps'),
-        info('taxable', 'Taxable income', fx('max(prof_income - inps - impatriati_exempt, 0)'), { note: 'INPS contributions are deductible (art. 10 TUIR).' }),
+        info('taxable', 'Taxable income', fx('max(prof_income - inps - impatriati_exempt + extra_taxable, 0)'), { note: 'INPS contributions are deductible (art. 10 TUIR).' }),
         ...itIrpef('taxable', 'self_credit', [
           info('self_credit', 'Tax credit for the self-employed', fx(IT_SELF_CREDIT), { sources: ['it_tuir'], note: 'Art. 13 par. 5 TUIR. Clients that are businesses withhold 20 % of each invoice (ritenuta d\'acconto): an advance on this tax, not an extra cost.' })
         ]),
         nondeductible(),
+        ...extraLines('IT', { taxExpr: 'irpef + surcharges' }),
         keep()
       ]
     },
@@ -622,7 +719,8 @@
         V('gs_rate', 'INPS Gestione Separata rate for directors', 33.72, '%'), V('gs_company_share', 'Part paid by the company', 66.67, '%'), V('gs_cap', 'INPS maximum income base', 122295),
         V('div_tax', 'Tax on dividends', 26, '%'),
         ...itBenefitValues(),
-        ...itImpatriati(), ...IT_PERSONAL()
+        ...itImpatriati(), ...IT_PERSONAL(),
+        ...extraValues('IT', { taxExpr: 'irpef + surcharges', benefits: true })
       ],
       lines: [
         invoiced(),
@@ -646,6 +744,7 @@
         ...itIrpef('taxable', 'work_credit', [
           info('work_credit', 'Tax credit for employment income', fx(IT_EMPLOYEE_CREDIT), { sources: ['it_tuir', 'it_detr'], note: 'Art. 13 par. 1 TUIR, which also covers director fees.' })
         ]),
+        ...extraLines('IT', { taxExpr: 'irpef + surcharges', benefits: true }),
         keep()
       ]
     },
@@ -660,7 +759,8 @@
         V('extra_rate', 'Extra employee contribution above the threshold', 1, '%'), V('extra_threshold', 'Threshold for the extra contribution', 56224),
         V('contrib_cap', 'Maximum contribution base (if you started working after 1995)', 122295),
         ...itBenefitValues(),
-        ...itImpatriati(), ...IT_PERSONAL()
+        ...itImpatriati(), ...IT_PERSONAL(),
+        ...extraValues('IT', { taxExpr: 'irpef + surcharges', benefits: true, equity: true, fx: true })
       ],
       lines: [
         eorBudget(' + tfr + benefits_total'),
@@ -679,6 +779,7 @@
           info('cuneo_credit', 'Extra tax credit for employees (20 000–40 000 €)', fx('if(and(total_income > 20000, total_income <= 32000), 1000, if(and(total_income > 32000, total_income < 40000), 1000 * (40000 - total_income) / 8000, 0))'), { hideZero: true, sources: ['it_cuneo'], note: 'Tax wedge cut, L. 207/2024.' })
         ]),
         add('cuneo_bonus', 'Tax-free bonus for low pay', 'tax', fx('if(total_income <= 20000, employment_income * if(total_income <= 8500, 7.1, if(total_income <= 15000, 5.3, 4.8)) / 100, 0)'), { hideZero: true, sources: ['it_cuneo'], note: 'Tax wedge cut, L. 207/2024: a share of the pay added to your salary, for total income up to 20 000 €.' }),
+        ...extraLines('IT', { taxExpr: 'irpef + surcharges', benefits: true, equity: true, fx: true }),
         keep()
       ]
     },
@@ -704,6 +805,8 @@
       ]
     }
   ];
+
+  PRESETS.forEach(p => { p.values = orderValues(p.values); });
 
   /** A new scenario to build from scratch. */
   const blank = () => ({

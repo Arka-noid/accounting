@@ -388,3 +388,64 @@ test('Italy, benefits: vouchers above 10 €, fringe benefits above 1 000 € (2
   near(line(run('eor-it', { fringe_amount: 1200, fringe_children: 1 }), 'extra_taxable').value, 0, 0.01);
   near(line(run('eor-it', { car_km_cost: 0.5, car_pct: 20 }), 'car_benefit').value, 0.5 * 15000 * 0.2, 0.01);   // plug-in hybrid
 });
+
+// ---------- Other income, savings, equity pay, household and cross-border blocks ----------
+const EXTRAS_ON = { rent_received: 12000, div_received: 5000, gain_realised: 20000, benefit_monthly: 1500, benefit_months: 3, pension_personal: 2000, foreign_tax_paid: 1000, months_here: 8,
+  rent_taxable: 4000, joint_filing: 1, rsu_vest: 10000, family_credit: 500, children: 2, insured_elsewhere: 1 };
+
+test('extras: every block on in every scenario that has them keeps the buckets balanced', () => {
+  const ids = Object.keys(P).filter(id => P[id].values.some(v => v.key === 'rent_received'));
+  assert.deepStrictEqual(ids.sort(), ['be-employee', 'be-self', 'be-self-side', 'be-smart', 'be-srl', 'eor-be', 'eor-es', 'eor-it', 'es-autonomo', 'es-sl', 'it-ordinario', 'it-srl']);
+  for (const id of ids) {
+    const vals = {}; for (const v of P[id].values) if (v.key in EXTRAS_ON) vals[v.key] = EXTRAS_ON[v.key];
+    const base = run(id), on = run(id, vals), b = on.buckets;
+    assert.deepStrictEqual(on.errors, [], id);
+    assert.ok(on.converged, id);
+    near(on.net + b.expenses + b.social + b.tax + b.fees + b.retained, on.income, 0.01);
+    assert.ok(on.income > base.income, id + ': other income raises the income side');
+    assert.strictEqual(line(base, 'extra_taxable').value, 0, id + ': nothing changes until a block is filled in');
+  }
+});
+
+test('Belgium, extras: children, pension savings, capital gains and dividends', () => {
+  const base = run('be-employee'), kids = run('be-employee', { children: 2 });
+  assert.ok(kids.net > base.net, 'two children raise the tax-free amount');
+  const ps = run('be-employee', { pension_personal: 1050 });
+  near(line(ps, 'ps_relief').value, 315, 0.01);
+  near(line(run('be-employee', { pension_personal: 5000 }), 'ps_relief_max').value, 1350 * 0.25, 0.01);
+  near(line(run('be-employee', { gain_realised: 20000 }), 'gain_tax').value, 1000, 0.01);
+  near(line(run('be-employee', { div_received: 1000 }), 'div_withheld').value, 300, 0.01);
+  const fx = line(run('be-employee', { foreign_tax_paid: 2000 }), 'foreign_credit').value;
+  near(fx, Math.min(2000, line(run('be-employee'), 'income_tax').value), 0.01);
+});
+
+test('Spain, extras: savings scale, pension plan limit, joint return, rent reduction', () => {
+  near(line(run('es-autonomo', { div_received: 10000 }), 'savings_tax').value, 6000 * 0.19 + 4000 * 0.21, 0.01);
+  near(line(run('es-autonomo', { pension_personal: 2000 }), 'pension_deduction').value, 1500, 0.01);
+  near(line(run('es-autonomo', { rent_received: 10000 }), 'other_taxable').value, 4000, 0.01);
+  const joint = run('es-autonomo', { joint_filing: 1 }), solo = run('es-autonomo');
+  assert.ok(joint.net > solo.net);
+});
+
+test('Italy, extras: flat tax on rent, 26 % on dividends, pension limit, INPS 24 % when insured elsewhere', () => {
+  near(line(run('it-ordinario', { rent_received: 12000 }), 'rent_flat').value, 2520, 0.01);
+  near(line(run('it-ordinario', { div_received: 1000 }), 'div_withheld').value, 260, 0.01);
+  near(line(run('it-ordinario', { pension_personal: 6000 }), 'pension_deduction').value, 5300, 0.01);
+  const a = run('it-ordinario', { insured_elsewhere: 1 }), b = run('it-ordinario');
+  near(line(a, 'inps').value / line(b, 'inps').value, 24 / 26.07, 0.001);
+  assert.ok(run('it-forfettario', { insured_elsewhere: 1 }).net > run('it-forfettario').net);
+  assert.ok(run('it-ordinario', { family_credit: 500 }).net > b.net);
+});
+
+test('equity pay and a salary in a foreign currency', () => {
+  const r = run('eor-be', { rsu_vest: 10000, rsu_social_pct: 13.07 });
+  near(line(r, 'rsu_in').value, 10000, 0.01);
+  near(line(r, 'rsu_social').value, 1307, 0.01);
+  near(line(r, 'extra_taxable').value, 10000, 0.01);
+  const f = run('eor-be', { contract_foreign: 80000, contract_fx: 0.86 });
+  near(line(f, 'contract_eur').value, 68800, 0.01);
+  near(line(f, 'gross').value, 68800, 0.01);
+  near(line(f, 'fx_exposure').value, 6880, 0.01);
+  near(run('eor-es', { contract_gross: 60000 }).lines.find(l => l.key === 'gross').value, 60000, 0.01);   // the euro salary still works
+  assert.strictEqual(line(run('be-self', { months_here: 4 }), 'resident_ok').value, 0);
+});
