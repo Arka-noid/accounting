@@ -255,7 +255,14 @@ dialog.modal footer { flex-wrap: wrap; }
   .entries td.row-end { grid-column: 1 / -1; text-align: left; width: auto; }
   .entries tfoot tr { background: var(--panel); }
   .entries tfoot td:empty { display: none; }
-  .breakdown td.src { display: none; }
+  /* breakdown: label and amount on one row, the rule and sources under them */
+  .breakdown thead { display: none; }
+  .breakdown, .breakdown tbody { display: block; }
+  .breakdown tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; border-bottom: 1px solid var(--line); }
+  .breakdown tbody tr:last-child { border-bottom: 0; }
+  .breakdown td { border: 0; }
+  .breakdown td.src { grid-column: 1 / -1; max-width: none; padding-top: 0; }
+  .breakdown td.src:empty { display: none; }
   .li-head .field:not(.grow) { flex: 1 1 100%; }
   .li-amt { min-width: 0; flex: 1 1 auto; justify-content: flex-start; }
 }
@@ -355,4 +362,14 @@ textarea.auto.mono { line-height: 1.6; }
 }
 @media (max-width: 720px) {
   .cmp-tip { position: static; margin-top: 8px; box-shadow: none; min-width: 0; }
+}
+
+/* one line only: scenario names and pickers never wrap, they end in an ellipsis */
+select { text-overflow: ellipsis; white-space: nowrap; }
+.cmp td[data-label="Scenario"] b, .cmp-years td[data-label="Scenario"] b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+  .cmp td[data-label="Scenario"], .cmp-years td[data-label="Scenario"] { grid-column: 1 / -1; min-width: 0; }
+  .cmp td[data-label="Scenario"] .muted { display: none; }
+  .cmp-years td[data-label="Scenario"] { display: flex; align-items: center; gap: 6px; }
+  .cmp-years td[data-label="Scenario"]::before { display: none; }
 }
