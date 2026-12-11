@@ -126,3 +126,36 @@ test('iCalendar export: all-day events, escaped text, lines folded at 75 octets'
   for (const l of text.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75, l);
   assert.ok(!/[^\\],/.test(text.split('\r\n').filter(l => l.startsWith('SUMMARY')).join('')), 'commas escaped');
 });
+
+test('every dated deadline says how to pay or file it, with official links only', () => {
+  const OFFICIAL = /^https:\/\/([a-z0-9-]+\.)*(belgium\.be|nbb\.be|agenciatributaria\.gob\.es|seg-social\.gob\.es|registradores\.org|agenziaentrate\.gov\.it)\//;
+  for (const id of ['be-self', 'be-employee', 'be-srl', 'eor-be', 'es-autonomo', 'es-sl', 'eor-es', 'it-forfettario', 'it-ordinario', 'it-srl', 'eor-it']) {
+    for (const e of setup(id).list.filter(e => e.date)) {
+      assert.ok(e.how, id + ': ' + e.title + ' has no instructions');
+      assert.ok(['pay', 'file', 'auto'].includes(e.how.act), e.title);
+      assert.ok(e.how.steps.length && e.how.steps.every(s => typeof s === 'string' && s.length > 10), e.title);
+      if (e.tag === 'filing') assert.notStrictEqual(e.how.act, 'pay', e.title);
+      for (const l of e.how.links) assert.match(l.u, OFFICIAL, e.title + ' ' + l.u);
+    }
+  }
+  for (const [k, h] of Object.entries(Calendar.HOW)) assert.ok(h.links.length || h.steps.length >= 1, k);
+});
+
+test('payment instructions: the right place per country and kind', () => {
+  const how = (id, re) => find(setup(id).list, re).how;
+  assert.match(how('be-self', /Advance tax payment 1/).steps.join(' '), /BE61 6792 0022 9117/);
+  assert.match(how('be-self', /VAT return and payment, Q1/).steps.join(' '), /BE41 6792 0036 4210/);
+  assert.strictEqual(how('be-self', /Social contributions, Q1/).links.length, 0, 'paid to a private fund: instructions only');
+  assert.strictEqual(how('es-autonomo', /RETA\), May/).act, 'auto');
+  assert.match(how('es-autonomo', /modelo 303\), Q1/).links[0].u, /G414/);
+  assert.match(how('it-forfettario', /Flat-rate tax: balance/).steps.join(' '), /1792/);
+  assert.match(how('it-ordinario', /IRPEF and surcharges: balance/).steps.join(' '), /4001/);
+  assert.strictEqual(how('it-srl', /Company tax returns/).act, 'file');
+});
+
+test('iCalendar export carries the instructions and the main link', () => {
+  const { list } = setup('be-self');
+  const text = Calendar.ics(list, { stamp: '20261210T000000Z' }).replace(/\r\n /g, '');
+  assert.ok(text.includes('URL:https://finances.belgium.be/fr/E-services/MyMinfin'));
+  assert.ok(text.includes('How to pay:'));
+});

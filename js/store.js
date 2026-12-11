@@ -13,7 +13,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const pad = n => String(n).padStart(2, '0');
 
-  const settings = () => ({ name: '', country: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice(), estimate: { income: 0, expenses: 0 } });
+  const settings = () => ({ name: '', country: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice(), estimate: { income: 0, expenses: 0 }, calendarView: 'calendar' });
 
   /** Demo year: 12 invoices of 8 800 € (two not paid yet) and 5 400 € of expenses. */
   function demo(year) {
@@ -123,6 +123,7 @@
     const est = s.settings.estimate && typeof s.settings.estimate === 'object' ? s.settings.estimate : {};
     s.settings.estimate = { income: Math.max(+est.income || 0, 0), expenses: Math.max(+est.expenses || 0, 0) };   // your own yearly figures, for the 'estimate' basis
     if (!['', 'BE', 'ES', 'IT', 'other'].includes(s.settings.country)) s.settings.country = '';
+    if (!['calendar', 'list'].includes(s.settings.calendarView)) s.settings.calendarView = 'calendar';   // the Calendar page shows a grid or the list of events
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
