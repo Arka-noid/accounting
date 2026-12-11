@@ -95,6 +95,31 @@ test('engine: each line reports the rate it applied', () => {
   assert.strictEqual(line(run('be-smart'), 'employee_soc').rule.rate, 13.07);
 });
 
+test('engine: bracket limits and rates may be formulas', () => {
+  const values = [{ key: 'band', value: 10000 }, { key: 'low', value: 10 }, { key: 'high', value: 20 }];
+  const R = calc => Engine.run({ values, lines: [{ key: 'x', effect: 'info', calc }] }, Engine.aggregate({}, {})).lines[0];
+  const l = R({ type: 'scale', base: 20000, brackets: [['band', 'low'], [null, 'high']] });
+  assert.strictEqual(l.value, 3000);
+  assert.deepStrictEqual(l.rule, { base: 20000, marginal: 20, average: 15 });
+  assert.strictEqual(R({ type: 'scale', base: 20000, brackets: [['band * 0', 'low'], [null, 'high + 5']] }).value, 5000);   // a limit of 0: all at the second rate
+  assert.strictEqual(R({ type: 'scale', mode: 'band', base: 500, brackets: [['band / 10', 'low * 2'], [null, 0]] }).value, 20);
+});
+
+test('presets: corporate tax, dividend withholding and contributions report the rate they apply', () => {
+  const srl = run('be-srl');
+  assert.strictEqual(line(srl, 'corporate_tax').rule.marginal, 20);                    // reduced rate on the first 100 000 €
+  assert.strictEqual(line(srl, 'dividend_tax').rule.rate, 18);                         // VVPRbis rate from the third year (art. 269 CIR 92)
+  assert.strictEqual(line(run('be-srl', { company_year: 1 }), 'dividend_tax').rule.rate, 30);
+  assert.strictEqual(line(run('be-srl', { director_pay: 0, company_year: 6 }), 'corporate_tax').rule.marginal, 25);   // no minimum pay: standard rate
+  const it = run('it-srl');
+  for (const [k, rate] of [['ires', 24], ['irap', 3.9], ['dividend_tax', 26]]) assert.strictEqual(line(it, k).rule.rate, rate, k);
+  // every tax line shows a rate, except these: the tax after credits (the line above it shows the scale) and tax paid abroad
+  const noRate = ['irpef', 'foreign_tax', 'foreign_credit'];
+  for (const p of Presets.presets())
+    for (const l of run(p.id).lines.filter(l => l.bucket === 'tax' && l.effect === 'subtract' && l.value > 0 && !l.rule && !noRate.includes(l.key)))
+      assert.fail(`${p.id}: ${l.key} is a tax but shows no rate`);
+});
+
 test('engine: circular rules converge', () => {
   // Contribution of 20 % on what is left after the contribution: x = 0.2 (1000 − x) → x = 166.67
   const r = Engine.run({ lines: [

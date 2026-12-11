@@ -11,7 +11,7 @@
  *             { type: 'percent', rate, base, minBase, maxBase, cap }
  *             { type: 'scale', base, brackets: [[upTo|null, value]], mode: 'progressive'|'band', allowance, stackOn, surcharge, cap }
  *             { type: 'formula', expr }
- * Every number in a calc may be a number or a formula string (see `compile`).
+ * Every number in a calc may be a number or a formula string (see `compile`), bracket limits and rates included.
  * A line's key holds its amount (always positive for add/subtract) and can be used in formulas,
  * also by lines above it: the scenario is evaluated repeatedly until the values settle,
  * which handles circular rules such as social contributions computed on income after themselves.
@@ -250,15 +250,17 @@
       }
       case 'scale': {
         const base = n(c.base, vars.total);
+        // limits and rates may be formulas too: work them out first
+        const brackets = (c.brackets || []).map(([lim, x]) => [lim == null || lim === '' ? null : n(lim), n(x, 0)]);
         let v;
         const sur = 1 + n(c.surcharge, 0) / 100;
-        if (c.mode === 'band') v = band(base, c.brackets);
+        if (c.mode === 'band') v = band(base, brackets);
         else {
           const allowance = n(c.allowance, 0), other = n(c.stackOn, 0);
-          const f = x => Math.max(progressive(x, c.brackets) - progressive(allowance, c.brackets), 0);
+          const f = x => Math.max(progressive(x, brackets) - progressive(allowance, brackets), 0);
           v = f(base + other) - f(other);
           rule.base = base;
-          rule.marginal = base + other > allowance ? bracketRate(base + other, c.brackets) * sur : 0;
+          rule.marginal = base + other > allowance ? bracketRate(base + other, brackets) * sur : 0;
         }
         v *= sur;
         if (c.cap != null && c.cap !== '' && v > n(c.cap)) { v = n(c.cap); rule.capped = true; rule.marginal = 0; }

@@ -46,10 +46,12 @@
   const label = (path, v, aria) => `<textarea rows="1" class="auto" data-path="${path}"${aria ? ` aria-label="${esc(aria)}"` : ''}>${esc(v ?? '')}</textarea>`;
   const select = (path, opts, v) => `<select data-path="${path}" data-structural>${opts.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 
+  /** A bracket cell: a number or a formula (e.g. reduced_band), so it grows like the other formula fields. */
+  const cell = (path, v, aria, ph) => `<textarea rows="1" class="auto mono" data-path="${path}" aria-label="${esc(aria)}"${ph ? ` placeholder="${esc(ph)}"` : ''} spellcheck="false" autocapitalize="off">${esc(v ?? '')}</textarea>`;
   function brackets(i, c, valueLabel) {
     return `<div class="brackets wide"><table><thead><tr><th>Up to (empty = no limit)</th><th>${valueLabel}</th><th><span class="sr">Remove</span></th></tr></thead><tbody>
-      ${(c.brackets || []).map((b, j) => `<tr><td><input type="text" inputmode="decimal" data-path="lines.${i}.calc.brackets.${j}.0" data-num-or-null value="${b[0] == null ? '' : esc(b[0])}" placeholder="no limit" aria-label="Up to"></td>
-        <td><input type="text" inputmode="decimal" data-path="lines.${i}.calc.brackets.${j}.1" data-num value="${esc(b[1])}" aria-label="${valueLabel}"></td>
+      ${(c.brackets || []).map((b, j) => `<tr><td>${cell(`lines.${i}.calc.brackets.${j}.0`, b[0], 'Up to', 'no limit')}</td>
+        <td>${cell(`lines.${i}.calc.brackets.${j}.1`, b[1], valueLabel)}</td>
         <td><button type="button" class="icon" data-br-del="${i}.${j}" aria-label="Remove row">✕</button></td></tr>`).join('')}
       </tbody></table><button type="button" class="small" data-br-add="${i}">Add row</button></div>`;
   }
@@ -195,6 +197,7 @@
       if (el.matches('textarea.auto')) { if (/\n/.test(el.value)) el.value = el.value.replace(/\s*\n\s*/g, ' '); autosize(el); }
       if (el.dataset.path && !('structural' in el.dataset) && el.type !== 'checkbox') {
         const v = 'num' in el.dataset ? UI.parseNum(el.value) : 'numOrNull' in el.dataset ? (el.value.trim() === '' ? null : UI.parseNum(el.value))
+          : /\.brackets\.\d+\.0$/.test(el.dataset.path) && el.value.trim() === '' ? null   // an empty limit: no limit
           : /\.(calc)\./.test(el.dataset.path) ? coerce(el.value) : el.value;
         setPath(scn, el.dataset.path, v); changed(false);
       }

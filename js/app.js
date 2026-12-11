@@ -123,6 +123,7 @@
     if (!x || l.display === 'percent' || l.display === 'yesno') return '';
     const capped = x.capped ? ' <span class="muted">capped</span>' : '';
     if (x.rate != null) return `<b>${number(x.rate, 2)} %</b>${capped}`;
+    if (x.average != null && Math.abs(x.average - (x.marginal || 0)) < 0.05) return `<b>${number(x.average, 2)} %</b>${capped}`;   // one rate throughout
     if (x.average != null) return `<b>${number(x.average, 1)} %</b> <span class="muted">average</span>`
       + (x.marginal ? `<div class="muted">${number(x.marginal, 2)} % marginal</div>` : '') + (x.capped ? `<div class="muted">capped</div>` : '');
     return '';
