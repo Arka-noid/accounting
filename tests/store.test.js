@@ -110,3 +110,23 @@ test('repair: an unedited preset follows the updated one, an edited one is kept'
   assert.ok(!s.scenarios.find(x => x.id === 'es-autonomo').values.some(v => v.key === 'tarifa_plana'));
   assert.ok(Presets.presets().length === s.scenarios.length);
 });
+
+test('optimise settings: defaults, and wrong values put back', () => {
+  const s = Store.load(memory({}), '2026-12-10');
+  assert.deepStrictEqual(s.settings.optimize, { mode: 'max', invoice: 0, target: 3000, weights: { pension: 80, company: 70, perk: 100 }, items: {}, levers: {}, curve: '' });
+  const t = Store.load(memory({ [Store.KEY]: JSON.stringify({ income: [], expenses: [], scenarios: [], settings: { compare: { target: 4000 }, optimize: { mode: 'min', invoice: -5, weights: { pension: 150, company: 'x' }, items: { home: { amount: 1200 } }, levers: [] } } }) }), '2026-12-10');
+  assert.deepStrictEqual(t.settings.optimize, { mode: 'min', invoice: 0, target: 4000, weights: { pension: 100, company: 70, perk: 100 }, items: { home: { amount: 1200 } }, levers: {}, curve: '' });
+});
+
+test('repair gives an edited preset what the optimiser needs, keeping the user\'s own tags', () => {
+  const Presets = require('../js/presets.js');
+  const old = Object.assign(Presets.preset('be-srl'), { edited: true });
+  delete old.optimize;
+  for (const l of old.lines) delete l.worth;
+  old.lines.find(l => l.key === 'retained').worth = '';      // the user said: worth nothing to me
+  const s = Store.load(memory({ [Store.KEY]: JSON.stringify({ income: [], expenses: [], scenarios: [old], active: 'be-srl' }) }), '2026-12-10');
+  const srl = s.scenarios.find(x => x.id === 'be-srl');
+  assert.ok(srl.optimize.levers.some(l => l.key === 'director_pay'));
+  assert.strictEqual(srl.lines.find(l => l.key === 'pension_paid').worth, 'pension');
+  assert.strictEqual(srl.lines.find(l => l.key === 'retained').worth, '');
+});

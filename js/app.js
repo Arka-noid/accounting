@@ -5,7 +5,7 @@
   const S = Store.load(localStorage, UI.today());
 
   const BUCKETS = { income: 'Income', expenses: 'Expenses', social: 'Social contributions', tax: 'Taxes', fees: 'Fees', retained: 'Kept in the company or set aside', none: 'Neither (moves money)' };
-  const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['calendar', 'Calendar'], ['compare', 'Compare'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
+  const PAGES = [['dashboard', 'Dashboard'], ['income', 'Income'], ['expenses', 'Expenses'], ['vat', 'VAT'], ['calendar', 'Calendar'], ['compare', 'Compare'], ['optimize', 'Optimise'], ['scenarios', 'Scenarios'], ['settings', 'Settings']];
 
   // ---------- saving ----------
   let saveTimer = null;

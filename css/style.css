@@ -376,3 +376,46 @@ select { text-overflow: ellipsis; white-space: nowrap; }
   .cmp-years td[data-label="Scenario"] { display: flex; align-items: center; gap: 6px; }
   .cmp-years td[data-label="Scenario"]::before { display: none; }
 }
+
+/* ---------- optimise ---------- */
+.opt-goal { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.opt-radio { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; }
+.opt-radio:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.opt-radio input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 2px 0 0; accent-color: var(--ink); flex: none; }
+.opt-radio span { display: grid; gap: 2px; }
+.opt-radio small { color: var(--muted); font-size: 13px; }
+.opt-levers td, .opt-items td { vertical-align: middle; }
+.opt-levers td.pick { width: 1%; }
+.opt-levers td.pick input { width: 20px; min-height: 20px; }
+.opt-levers input[inputmode], .opt-items input[inputmode] { min-width: 96px; }
+.opt-items select { min-width: 190px; }
+.opt-label { min-width: 220px; }
+.entries td.opt-label .sub, .entries.opt-result td .sub { font-size: 12px; color: var(--muted); font-weight: 400; white-space: normal; }
+.opt-label button { margin-left: 8px; }
+.opt-add { margin-top: 12px; max-width: 480px; }
+.opt-run { align-items: center; }
+.opt-changes { margin: 0 0 12px; padding-left: 20px; }
+.opt-changes li + li { margin-top: 4px; }
+.delta { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delta.pos { color: var(--ok); font-weight: 700; }
+.delta.neg { color: var(--bad); font-weight: 700; }
+.opt-curve .field { max-width: 480px; margin-bottom: 8px; }
+.opt-chart .series { stroke-width: 2.5; }
+.view-optimize details > summary { cursor: pointer; font-weight: 700; margin-top: 12px; }
+.view-optimize .regime-warn { margin: 0 0 12px; }
+@media (max-width: 720px) {
+  .opt-levers tr { grid-template-columns: auto 1fr 1fr; }
+  .opt-levers td.pick { grid-row: 1; grid-column: 1; width: auto; }
+  .opt-levers td.pick::before { display: none; }
+  .opt-levers td.opt-label { grid-row: 1; grid-column: 2 / -1; min-width: 0; font-weight: 700; }
+  .opt-levers td.opt-label::before { display: none; }
+  .opt-levers td[data-label="Now"] { grid-column: 1 / -1; }
+  .opt-levers td[data-label="From"] { grid-column: 1 / 3; }
+  .opt-items td.opt-label { grid-column: 1 / -1; min-width: 0; font-weight: 700; }
+  .opt-items td.opt-label::before { display: none; }
+  .opt-items input[inputmode], .opt-items select, .opt-levers input[inputmode] { min-width: 0; }
+  .opt-items td[data-label="Private part"] { grid-column: 1 / -1; }
+  .opt-result td[data-label=""] { grid-column: 1 / -1; font-weight: 700; }
+  .opt-result td[data-label=""]::before { display: none; }
+  .opt-result tr { grid-template-columns: 1fr 1fr 1fr; }
+}

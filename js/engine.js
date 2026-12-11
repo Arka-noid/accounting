@@ -275,13 +275,17 @@
       expenses_nondeductible: a.expenses - a.deductible, months: 12
     }, values);
     const lines = scenario.lines || [];
-    let prev = {}, out = [], converged = false, total = 0;
+    const n = lines.length, vals = new Array(n).fill(0), errs = new Array(n).fill(null);
+    const keys = [...new Set(lines.filter(l => l.key).map(l => l.key))];
+    let prev = {}, converged = false, total = 0;
     for (let pass = 0; pass < 200; pass++) {
-      const cur = {};
-      for (const l of lines) if (l.key) cur[l.key] = prev[l.key] || 0;
-      total = 0; out = [];
-      for (const l of lines) {
-        const vars = Object.assign({}, base, cur, { total });
+      // one object per pass: line values from the last pass, updated as each line is worked out
+      const vars = Object.assign({}, base);
+      for (const k of keys) vars[k] = prev[k] || 0;
+      total = 0;
+      for (let i = 0; i < n; i++) {
+        const l = lines[i];
+        vars.total = total;
         let value = 0, error = null;
         try {
           value = l.effect === 'subtotal' ? total : lineValue(l, vars, a);
@@ -289,14 +293,17 @@
         } catch (e) { error = e.message; value = 0; }
         if (l.effect === 'add') total += value;
         else if (l.effect === 'subtract') total -= value;
-        if (l.key) cur[l.key] = value;
-        out.push(Object.assign({}, l, { value, amount: l.effect === 'subtract' ? -value : value, error }));
+        if (l.key) vars[l.key] = value;
+        vals[i] = value; errs[i] = error;
       }
-      const diff = Math.max(0, ...Object.keys(cur).map(k => Math.abs(cur[k] - (prev[k] || 0))));
+      const cur = {};
+      let diff = 0;
+      for (const k of keys) { cur[k] = vars[k]; diff = Math.max(diff, Math.abs(cur[k] - (prev[k] || 0))); }
       prev = cur;
       if (pass > 0 && diff < 1e-6) { converged = true; break; }
-      if (!Object.keys(cur).length) { converged = true; break; }
+      if (!keys.length) { converged = true; break; }
     }
+    const out = lines.map((l, i) => Object.assign({}, l, { value: vals[i], amount: l.effect === 'subtract' ? -vals[i] : vals[i], error: errs[i] }));
     const buckets = Object.fromEntries(BUCKETS.map(b => [b, 0]));
     let income = 0;
     for (const l of out) {
@@ -317,6 +324,19 @@
   const hasValue = (scenario, key) => (scenario.values || []).some(v => v.key === key);
   /** Books with a different income (excl. VAT); VAT and expenses keep their proportions. */
   const withIncome = (a, x) => Object.assign({}, a, { income: x, vat: a.income ? a.vat * x / a.income : 0 });
+  /**
+   * Books with one more expense of `amount` in `category`, of which `dedPct` % is deductible
+   * (the VAT on it is left aside). Used to try expenses that are not in the books yet.
+   */
+  function withExpense(a, amount, category, dedPct) {
+    const x = +amount || 0;
+    if (!x) return a;
+    const d = x * (dedPct == null || dedPct === '' ? 100 : +dedPct) / 100, cat = category || 'Other';
+    const byCategory = Object.assign({}, a.byCategory);
+    const was = byCategory[cat] || { amount: 0, deductible: 0 };
+    byCategory[cat] = { amount: was.amount + x, deductible: was.deductible + d };
+    return Object.assign({}, a, { byCategory, expenses: a.expenses + x, deductible: a.deductible + d });
+  }
   /**
    * Run the scenario at a given income. For an employer-of-record scenario with a contract
    * salary, the salary is what changes (the employer's budget follows from it).
@@ -352,5 +372,5 @@
     return out;
   }
 
-  return { VAT_RULES, run, aggregate, withValues, withIncome, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
+  return { VAT_RULES, run, aggregate, withValues, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });

@@ -87,6 +87,7 @@
     if (t === 'percent') f += field('Minimum base', text(p + 'minBase', c.minBase)) + field('Maximum base', text(p + 'maxBase', c.maxBase)) + field('Cap on the result', text(p + 'cap', c.cap));
     if (t === 'scale') f += field('Tax-free allowance', text(p + 'allowance', c.allowance)) + field('Taxed on top of', text(p + 'stackOn', c.stackOn, 'e.g. other_income')) + field('Surcharge (%)', text(p + 'surcharge', c.surcharge)) + field('Cap on the result', text(p + 'cap', c.cap));
     if (l.effect === 'info') f += field('Show as', select(`lines.${i}.display`, [['money', 'Amount'], ['percent', 'Percentage'], ['number', 'Number'], ['yesno', 'Yes / No']], l.display || 'money'));
+    if (l.effect === 'subtract') f += field('Worth to you (Optimise page)', select(`lines.${i}.worth`, [['', 'Nothing: a cost, tax or contribution'], ['pension', 'Pension saving'], ['company', 'Kept in the company'], ['perk', 'A benefit you would buy anyway']], l.worth || ''), 'span2');
     f += `<div class="field check"><label><input type="checkbox" data-path="lines.${i}.hideZero" data-bool${l.hideZero ? ' checked' : ''}> Hide in the breakdown when zero</label></div>`;
     f += field('Note (shown in the breakdown)', `<textarea data-path="lines.${i}.note" rows="2">${esc(l.note || '')}</textarea>`, 'wide');
     return `<details class="li-more"${openMore.has(i) ? ' open' : ''} data-more="${i}"><summary>More options</summary><div class="li-body">${f}</div></details>`;

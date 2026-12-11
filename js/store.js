@@ -76,6 +76,23 @@
     return e;
   }
 
+  /** Settings of the Optimise page, with anything missing or wrong put back to its default. */
+  function optimizeSettings(o, compare) {
+    o = o && typeof o === 'object' ? o : {};
+    const pct = (x, d) => (Number.isFinite(+x) && x !== '' && x != null ? Math.min(Math.max(+x, 0), 100) : d);
+    const w = o.weights && typeof o.weights === 'object' ? o.weights : {};
+    const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    return {
+      mode: o.mode === 'min' ? 'min' : 'max',
+      invoice: +o.invoice > 0 ? +o.invoice : 0,
+      target: +o.target > 0 ? +o.target : (compare && +compare.target > 0 ? +compare.target : 3000),
+      weights: { pension: pct(w.pension, 80), company: pct(w.company, 70), perk: pct(w.perk, 100) },
+      items: obj(o.items),
+      levers: obj(o.levers),
+      curve: typeof o.curve === 'string' ? o.curve : ''
+    };
+  }
+
   /** Fill in anything missing (new presets, settings, categories). Never drops user data. */
   function repair(s, today) {
     const base = fresh(today);
@@ -84,6 +101,7 @@
     if (!s.settings.fx || typeof s.settings.fx !== 'object') s.settings.fx = {};
     const c = s.settings.compare && typeof s.settings.compare === 'object' ? s.settings.compare : {};
     s.settings.compare = { hours: +c.hours > 0 ? +c.hours : 0, target: +c.target > 0 ? +c.target : 3000, picked: Array.isArray(c.picked) ? c.picked.filter(x => typeof x === 'string').slice(0, 6) : [], colors: c.colors && typeof c.colors === 'object' ? c.colors : {} };
+    s.settings.optimize = optimizeSettings(s.settings.optimize, s.settings.compare);
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
@@ -92,6 +110,12 @@
       else if (mine.preset === p.id && !mine.edited) Object.assign(mine, p);   // never edited: follow the updated preset (new regimes, fixed figures)
       else if (mine.preset === p.id) {
         mine.group = p.group;   // the drop-down group is not editable: follow the preset's
+        mine.optimize = p.optimize;   // what the Optimise page may change follows the preset
+        // what a line is worth to you (pension, kept in the company, benefit), unless you set it yourself
+        for (const pl of p.lines) {
+          const l = pl.worth && (mine.lines || []).find(x => x.key === pl.key);
+          if (l && !('worth' in l)) l.worth = pl.worth;
+        }
         // a special regime's conditions, notes and sources follow the preset; whether it is ticked stays yours
         for (const pv of p.values) {
           const v = pv.requires && (mine.values || []).find(x => x.key === pv.key);
@@ -119,5 +143,5 @@
     return repair(s, today);
   }
 
-  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry };
+  return { KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings };
 });

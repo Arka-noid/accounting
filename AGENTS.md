@@ -16,10 +16,11 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 | `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection) and `run()` (evaluates a scenario). No DOM. |
 | `js/presets.js` | Ready-made scenarios as line items, and `SOURCES` (citations). |
 | `js/calendar.js` | Tax calendar: due-date rules per country and status (`KINDS`), working-day shifts, per-year `OVERRIDES` when a government moves a deadline, amounts from a scenario, `.ics` export. Pure. |
+| `js/optimize.js` | The optimiser: `maximize()` (coordinate search over a scenario's levers and the mixed-use expenses), `minIncome()` (bisection on income), `marginal()`, `curve()`, `best()`, and `worth()` (cash plus weighted savings). Pure. |
 | `js/store.js` | State shape, demo data, migration from the v1 state, `repair()` on load. Pure. |
 | `js/ui.js` | Shared helpers: escaping, number formats, the dialog form, downloads, CSV. |
 | `js/app.js` | State loading and saving, the hash router, the scenario select, the breakdown table, the split bar. |
-| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `compare`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
+| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `compare`, `optimize`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
 | `css/style.css` | All styles: one design system, light and dark via `light-dark()`. |
 | `tests/*.test.js` | `node:test` suites. |
 
@@ -35,6 +36,9 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 - Any number in a `calc` may be a number or a formula string. Names: value keys, line keys, `total` (the running total before the line), `income`, `vat`, `expenses`, `expenses_deductible`, `expenses_nondeductible`, `months`.
 - `run()` iterates the whole list until the values settle (at most 200 passes). Lines may refer to later lines.
 - Comparisons: `runAt(scenario, books, x)` runs at another income (or contract salary), `solveIncome()` finds the income for a target net by bisection, `overYears()` runs the first years with `company_year` moving on.
+- A scenario may carry `optimize: { levers: [{ key, min, max, step }], constraints: [{ expr, label }] }`: the values the Optimise page may change (bounds can be formulas, e.g. `'income'`, `'ps_cap2'`) and conditions a result must meet (e.g. `company_profit >= 0`). A ticked regime's `check` is a condition too. Presets define them in `OPTIMIZE` in `js/presets.js`; `Store.repair` copies them onto edited presets.
+- A subtract line may carry `worth: 'pension' | 'company' | 'perk'`: money that is not cash but is worth something to you (pension saving, profit kept in the company, a benefit you would buy anyway). `Optimize.worth()` adds it to `net` at the user's weights (default 80 / 70 / 100 %). An empty `worth` means the user said it is worth nothing; `Store.repair` only fills a missing one.
+- Private expenses an employer or company pays for you are the values `private_paid` and `private_bik` (the taxable benefit, 0 = the cost), in the benefits block of employee and company presets. Company presets add the non-deductible part of expenses back to the taxable profit (`exp_disallowed`).
 - Invariant, tested for every preset: `net + expenses + social + tax + fees + retained = income`. Money that only moves between the company and you (director pay) goes in bucket `none`, once subtracted and once added.
 
 ## Rules
