@@ -356,6 +356,36 @@
     })[kind] || [];
   }
 
+  // ---------- reminders ----------
+  /** Whole days from a to b (ISO dates). */
+  const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  /**
+   * Deadlines to remind of on o.today: due within the longest lead time (o.lead, days before), or at most
+   * o.late days overdue, and not marked done (o.done: { id: date }). Automatic debits only with o.auto.
+   * Returns [{ e, days }] (days < 0: overdue), soonest first.
+   */
+  function reminders(list, o) {
+    const max = Math.max(0, ...(o.lead || [])), late = o.late == null ? 7 : o.late, done = o.done || {};
+    return list.filter(e => e.date && !done[e.id] && (o.auto || !(e.how && e.how.act === 'auto')))
+      .map(e => ({ e, days: dayDiff(o.today, e.date) }))
+      .filter(x => x.days <= max && x.days >= -late)
+      .sort((a, b) => a.days - b.days || a.e.date.localeCompare(b.e.date));
+  }
+  /** Which reminder a deadline is at: the shortest lead time it is within ('7', '1'), '0' on the day, 'late' after it. */
+  function stage(days, lead) {
+    if (days < 0) return 'late';
+    if (days === 0) return '0';
+    const s = (lead || []).filter(l => l >= days && l > 0).sort((a, b) => a - b)[0];
+    return s == null ? null : String(s);
+  }
+  /** The reminders to send as notifications: one per deadline and stage, never twice (sent: { 'id@stage': date }). */
+  function toNotify(rems, lead, sent) {
+    return rems.map(r => Object.assign({ key: r.e.id + '@' + stage(r.days, lead) }, r))
+      .filter(r => !r.key.endsWith('@null') && !(sent || {})[r.key]);
+  }
+  /** A reminder's wording: 'today', 'tomorrow', 'in 3 days', '2 days late'. */
+  const when = days => days === 0 ? 'today' : days === 1 ? 'tomorrow' : days > 1 ? 'in ' + days + ' days' : -days === 1 ? '1 day late' : -days + ' days late';
+
   // ---------- iCalendar ----------
   const icsText = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   function fold(l) {   // lines of at most 75 octets
@@ -366,9 +396,12 @@
   const octets = ch => { const c = ch.codePointAt(0); return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; };
   /** The steps and links of a HOW entry as plain text. */
   const howText = h => h ? [(h.act === 'file' ? 'How to file:' : h.act === 'auto' ? 'How it is paid:' : 'How to pay:')].concat(h.steps.map(s => '- ' + s), h.links.map(l => l.t + ': ' + l.u)).join('\n') : '';
-  /** An .ics file with one all-day event per dated event and a reminder 3 days before. */
+  /** An alarm at 9:00 on the day, n days before an all-day event (which starts at midnight). */
+  const trigger = n => n > 0 ? '-PT' + (24 * n - 9) + 'H' : 'PT9H';
+  /** An .ics file with one all-day event per dated event and an alarm at 9:00 per lead time (o.lead, days before; default 3). */
   function ics(list, o) {
     const stamp = (o && o.stamp) || '20260101T000000Z', fmt = o && o.money ? o.money : n => n.toFixed(2) + ' EUR';
+    const lead = o && Array.isArray(o.lead) ? [...new Set(o.lead)].sort((a, b) => b - a) : [3];
     const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//accounting//tax calendar//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Tax calendar'];
     for (const e of list) {
       if (!e.date) continue;
@@ -376,11 +409,13 @@
       const amount = e.amount != null && Math.abs(e.amount) >= 0.5 ? (e.amount < 0 ? 'Refund about ' + fmt(-e.amount) : 'About ' + fmt(e.amount)) : '';
       L.push('BEGIN:VEVENT', 'UID:' + e.id + '@accounting', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + next,
         'SUMMARY:' + icsText(e.title + (amount ? ' (' + amount + ')' : '')), 'DESCRIPTION:' + icsText([amount, e.what, e.moved, howText(e.how)].filter(Boolean).join('\n')),
-        ...(e.how && e.how.links.length ? ['URL:' + e.how.links[0].u] : []), 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.title), 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
+        ...(e.how && e.how.links.length ? ['URL:' + e.how.links[0].u] : []), 'TRANSP:TRANSPARENT');
+      for (const n of lead) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.title), 'TRIGGER:' + trigger(n), 'END:VALARM');
+      L.push('END:VEVENT');
     }
     L.push('END:VCALENDAR');
     return L.map(fold).join('\r\n') + '\r\n';
   }
 
-  return { KINDS, PRESET_KIND, OVERRIDES, SOURCES: S, HOW, howText, kindOf, events, notes, ics, workday, holidays, easter };
+  return { KINDS, PRESET_KIND, OVERRIDES, SOURCES: S, HOW, howText, kindOf, events, notes, ics, reminders, stage, toNotify, when, dayDiff, workday, holidays, easter };
 });

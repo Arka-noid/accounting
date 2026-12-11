@@ -130,3 +130,10 @@ test('repair gives an edited preset what the optimiser needs, keeping the user\'
   assert.strictEqual(srl.lines.find(l => l.key === 'pension_paid').worth, 'pension');
   assert.strictEqual(srl.lines.find(l => l.key === 'retained').worth, '');
 });
+
+test('repair: reminder settings get defaults and keep valid choices', () => {
+  const s = Store.repair({ settings: { reminders: { on: false, lead: [7, 5, 1, 1, '3'], notify: true } } }, '2026-12-10');
+  assert.deepStrictEqual(s.settings.reminders, { on: false, lead: [7, 3, 1], auto: false, notify: true });
+  assert.deepStrictEqual(s.calDone, {});
+  assert.deepStrictEqual(Store.repair({}, '2026-12-10').settings.reminders, { on: true, lead: [7, 1, 0], auto: false, notify: false });
+});

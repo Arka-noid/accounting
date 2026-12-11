@@ -13,7 +13,14 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const pad = n => String(n).padStart(2, '0');
 
-  const settings = () => ({ name: '', country: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice(), estimate: { income: 0, expenses: 0 }, calendarView: 'calendar' });
+  const settings = () => ({ name: '', country: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice(), estimate: { income: 0, expenses: 0 }, calendarView: 'calendar', reminders: reminderSettings() });
+  /** Reminders of deadlines: on (the bell), lead times in days before (0 = on the day), automatic debits too, browser notifications. */
+  const LEADS = [30, 14, 7, 3, 1, 0];
+  function reminderSettings(r) {
+    r = r && typeof r === 'object' ? r : {};
+    const lead = Array.isArray(r.lead) ? [...new Set(r.lead.map(Number).filter(n => LEADS.includes(n)))].sort((a, b) => b - a) : [7, 1, 0];
+    return { on: r.on !== false, lead, auto: !!r.auto, notify: !!r.notify };
+  }
 
   /** Demo year: 12 invoices of 8 800 € (two not paid yet) and 5 400 € of expenses. */
   function demo(year) {
@@ -124,6 +131,8 @@
     s.settings.estimate = { income: Math.max(+est.income || 0, 0), expenses: Math.max(+est.expenses || 0, 0) };   // your own yearly figures, for the 'estimate' basis
     if (!['', 'BE', 'ES', 'IT', 'other'].includes(s.settings.country)) s.settings.country = '';
     if (!['calendar', 'list'].includes(s.settings.calendarView)) s.settings.calendarView = 'calendar';   // the Calendar page shows a grid or the list of events
+    s.settings.reminders = reminderSettings(s.settings.reminders);
+    for (const k of ['calDone', 'calNotified']) if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};   // deadlines marked done, notifications sent
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
@@ -189,5 +198,5 @@
     return repair(fresh(today, { empty: true }), today);
   }
 
-  return { forAccount, KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings };
+  return { forAccount, KEY, OLD_KEY, CATEGORIES, uid, fresh, demo, migrate, repair, load, finishEntry, optimizeSettings, reminderSettings, LEADS };
 });

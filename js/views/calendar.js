@@ -1,6 +1,7 @@
 /* Calendar: tax, VAT and social contribution deadlines for the year, with estimated amounts.
  * Two views: a month or year grid (FullCalendar, vendored in js/vendor) and the list of events.
- * Clicking a deadline opens how to pay or file it: the official page where there is one, the steps otherwise. */
+ * Clicking a deadline opens how to pay or file it: the official page where there is one, the steps otherwise,
+ * and marks it paid or filed (S.calDone), which stops its reminders (js/reminders.js). */
 (function () {
   'use strict';
   const { esc, money } = UI;
@@ -19,6 +20,7 @@
 
   /** Pop-up for one deadline: how to pay or file it, what it is, and its sources. */
   function eventDialog(e, Y) {
+    Y = Y || +App.S.year;
     const h = e.how, dlg = document.createElement('dialog');
     dlg.className = 'modal cal-dialog';
     dlg.setAttribute('aria-labelledby', 'cal-dlg-title');
@@ -37,12 +39,14 @@
         ${e.moved ? `<p class="muted">${esc(e.moved.replace(/\d{4}-\d\d-\d\d/g, UI.date))}</p>` : ''}
         ${e.basis === 'proxy' ? '<p class="muted">No entries for that year: estimated from your ' + Y + ' figures.</p>' : ''}</section>
       ${(e.sources || []).length ? `<section><h3>References</h3><div class="regime-src">${App.sourcesHtml({ sources: e.sources })}</div></section>` : ''}
-      <footer><span class="grow"></span><button type="submit" class="primary">Close</button></footer>
+      <footer><button type="button" data-done aria-pressed="${isDone(e)}">${isDone(e) ? '✓ Done: undo' : (h && h.act === 'file' ? 'Mark as filed' : 'Mark as paid')}</button>
+        <span class="grow"></span><button type="submit" class="primary">Close</button></footer>
     </form>`;
     document.body.appendChild(dlg);
     const done = () => { dlg.close(); dlg.remove(); };
     dlg.addEventListener('cancel', ev => { ev.preventDefault(); done(); });
     dlg.querySelector('[data-close]').addEventListener('click', done);
+    dlg.querySelector('[data-done]').addEventListener('click', () => { done(); setDone(e, !isDone(e)); });
     dlg.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); done(); });
     dlg.showModal();
     dlg.querySelector('header [data-close]').focus();
@@ -64,7 +68,7 @@
       multiMonthMaxColumns: 3,
       events: dated.map((e, i) => ({
         id: String(i), title: e.title, start: e.date, allDay: true,
-        classNames: ['ev', 'ev-' + e.tag].concat(e.date < today ? ['ev-past'] : [], e === next ? ['ev-next'] : [], e.optional ? ['ev-optional'] : []),
+        classNames: ['ev', 'ev-' + e.tag].concat(e.date < today ? ['ev-past'] : [], e === next ? ['ev-next'] : [], e.optional ? ['ev-optional'] : [], isDone(e) ? ['ev-done'] : []),
         extendedProps: { i }
       })),
       eventContent: arg => {
@@ -73,7 +77,7 @@
       },
       eventDidMount: arg => {
         const e = dated[arg.event.extendedProps.i], node = arg.el;
-                node.setAttribute('aria-label', e.title + ', ' + longDate(e.date) + (amountText(e) ? ', ' + amountText(e) : '') + '. ' + (e.how ? ACT[e.how.act] : 'Details'));
+                node.setAttribute('aria-label', (isDone(e) ? 'Done: ' : '') + e.title + ', ' + longDate(e.date) + (amountText(e) ? ', ' + amountText(e) : '') + '. ' + (e.how ? ACT[e.how.act] : 'Details'));
         node.title = e.title + (amountText(e) ? ' (' + amountText(e) + ')' : '');
       },
       eventClick: info => { info.jsEvent.preventDefault(); eventDialog(dated[info.event.extendedProps.i], Y); },
@@ -83,8 +87,8 @@
   }
 
   /** Figures for one year: that year's books, or the selected year's when it has no entries. */
-  function resolver(S, scn) {
-    const today = UI.today(), Y = +S.year;
+  function resolver(S, scn, proxyYear) {
+    const today = UI.today(), Y = +(proxyYear || S.year);
     const entriesOf = y => S.income.filter(e => String(e.date).slice(0, 4) === String(y));
     const has = y => entriesOf(y).length || S.expenses.some(e => String(e.date).slice(0, 4) === String(y));
     return y => {
@@ -95,6 +99,19 @@
     };
   }
 
+  /** The deadlines of `year` for a scenario (null: none), estimated from the books (years without entries use proxyYear's). */
+  function deadlines(S, scn, year, proxyYear) {
+    const eff = App.effective(scn), kind = Calendar.kindOf(scn);
+    return kind ? Calendar.events({ kind, year, scn: eff, vat: !!S.settings.vatRegistered, res: resolver(S, eff, proxyYear) }) : [];
+  }
+  const isDone = e => !!App.S.calDone[e.id];
+  /** Mark a deadline done (no more reminders) or not done. */
+  function setDone(e, on) {
+    const S = App.S;
+    if (on) S.calDone[e.id] = UI.today(); else delete S.calDone[e.id];
+    App.save(); App.render();
+  }
+
   function render(root) {
     const S = App.S, scn = App.scenario(), Y = +S.year, today = UI.today();
     const eff = App.effective(scn), kind = Calendar.kindOf(scn), res = resolver(S, eff);
@@ -103,8 +120,9 @@
     const upcoming = dated.filter(e => e.date >= today);
     const pay = e => e.tag !== 'filing' && e.amount != null && e.amount > 0.5;
     const sum = l => l.reduce((t, e) => t + e.amount, 0);
-    const due = upcoming.filter(e => pay(e) && !e.optional), optional = upcoming.filter(e => pay(e) && e.optional);
-    const next = upcoming[0];
+    const open = upcoming.filter(e => !isDone(e));
+    const due = open.filter(e => pay(e) && !e.optional), optional = open.filter(e => pay(e) && e.optional);
+    const next = open[0];
     const mode = S.settings.calendarView === 'list' ? 'list' : 'calendar';
     if (fc) { fc.destroy(); fc = null; }
 
@@ -116,10 +134,10 @@
     };
     const item = e => {
       const d = new Date(e.date + 'T00:00:00Z'), past = e.date < today;
-      return `<li class="cal-item${past ? ' past' : ''}${e === next ? ' next' : ''}">
+      return `<li class="cal-item${past ? ' past' : ''}${e === next ? ' next' : ''}${isDone(e) ? ' done' : ''}">
         <div class="cal-date"><b>${d.getUTCDate()}</b><span>${DAYS[d.getUTCDay()]}</span></div>
         <div class="cal-body">
-          <div class="cal-title"><span class="tag tag-${e.tag}">${TAGS[e.tag]}</span>${e.optional ? '<span class="tag tag-optional">Optional</span>' : ''}${e === next ? '<span class="tag tag-next">Next</span>' : ''}<b>${esc(e.title)}</b></div>
+          <div class="cal-title"><span class="tag tag-${e.tag}">${TAGS[e.tag]}</span>${e.optional ? '<span class="tag tag-optional">Optional</span>' : ''}${e === next ? '<span class="tag tag-next">Next</span>' : ''}${isDone(e) ? '<span class="tag tag-done">✓ Done</span>' : ''}<b>${esc(e.title)}</b></div>
           <button type="button" class="small cal-open" data-ev="${dated.indexOf(e)}">${e.how ? ACT[e.how.act] : 'Details'}</button>
         </div>
         <div class="cal-amount num">${amountHtml(e)}</div>
@@ -139,7 +157,7 @@
         ${scn.preset && !scn.calendar ? '<small>Chosen from the scenario. Change it if your situation differs.</small>' : ''}</div>
       ${!kind ? `<div class="empty"><h2>Which deadlines apply?</h2><p>This scenario is not tied to a country. Choose the country and status above to see the due dates.</p></div>` : `
       <div class="tiles">
-        <div class="tile hero"><div class="label">Still to pay in ${Y}</div><div class="value">${money(sum(due))}</div><div class="sub">${due.length} payment${due.length === 1 ? '' : 's'} from today, estimated${optional.length ? ', plus ' + money(sum(optional)) + ' of optional advance payments' : ''}</div></div>
+        <div class="tile hero"><div class="label">Still to pay in ${Y}</div><div class="value">${money(sum(due))}</div><div class="sub">${due.length} payment${due.length === 1 ? '' : 's'} from today not marked done, estimated${optional.length ? ', plus ' + money(sum(optional)) + ' of optional advance payments' : ''}</div></div>
         <div class="tile"><div class="label">Next deadline</div><div class="value">${next ? esc(UI.date(next.date)) : '–'}</div><div class="sub">${next ? esc(next.title) : 'Nothing left this year'}</div></div>
       </div>
       <p class="muted">Amounts are estimates from the scenario and your books (the current year projected to 12 months), so they change as you add entries. The tax office's own notice or your accountant's figure is what you pay. Dates move to the next working day when they fall on a weekend or a national holiday.</p>
@@ -167,9 +185,9 @@
     const ics = root.querySelector('[data-act="ics"]');
     if (ics) ics.addEventListener('click', () => {
       const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-      UI.download('tax-calendar-' + Y + '.ics', Calendar.ics(upcoming.length ? upcoming : dated, { stamp, money: n => money(n) }), 'text/calendar');
+      UI.download('tax-calendar-' + Y + '.ics', Calendar.ics(upcoming.length ? upcoming : dated, { stamp, money: n => money(n), lead: S.settings.reminders.lead }), 'text/calendar');
       App.flash(upcoming.length ? 'Downloaded the ' + upcoming.length + ' deadlines still to come' : 'Downloaded');
     });
   }
-  (window.Views = window.Views || {}).calendar = { render };
+  (window.Views = window.Views || {}).calendar = { render, deadlines, open: eventDialog, isDone, setDone, amountText, longDate, ACT };
 })();

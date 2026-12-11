@@ -122,7 +122,7 @@ test('iCalendar export: all-day events, escaped text, lines folded at 75 octets'
   assert.ok(text.startsWith('BEGIN:VCALENDAR\r\n') && text.endsWith('END:VCALENDAR\r\n'));
   assert.strictEqual((text.match(/BEGIN:VEVENT/g) || []).length, list.filter(e => e.date).length);
   assert.ok(text.includes('DTSTART;VALUE=DATE:20260410'));
-  assert.ok(text.includes('TRIGGER:-P3D'));
+  assert.ok(text.includes('TRIGGER:-PT63H'), 'default: 9:00 three days before');
   for (const l of text.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75, l);
   assert.ok(!/[^\\],/.test(text.split('\r\n').filter(l => l.startsWith('SUMMARY')).join('')), 'commas escaped');
 });
@@ -158,4 +158,32 @@ test('iCalendar export carries the instructions and the main link', () => {
   const text = Calendar.ics(list, { stamp: '20261210T000000Z' }).replace(/\r\n /g, '');
   assert.ok(text.includes('URL:https://finances.belgium.be/fr/E-services/MyMinfin'));
   assert.ok(text.includes('How to pay:'));
+});
+
+test('reminders: due within the lead time or a few days late, not done, no automatic debits unless asked', () => {
+  const ev = (id, date, act) => ({ id, date, title: id, how: { act: act || 'pay', links: [], steps: [] } });
+  const list = [ev('a', '2026-12-10'), ev('b', '2026-12-11'), ev('c', '2026-12-18'), ev('d', '2026-12-19'), ev('e', '2026-12-01'), ev('f', '2026-12-12', 'auto'), ev('g', '2026-12-14'), { id: 'h', date: null }];
+  const r = Calendar.reminders(list, { today: '2026-12-11', lead: [7, 1, 0], done: { g: '2026-12-11' } });
+  assert.deepStrictEqual(r.map(x => [x.e.id, x.days]), [['a', -1], ['b', 0], ['c', 7]]);
+  assert.ok(Calendar.reminders(list, { today: '2026-12-11', lead: [7], auto: true }).some(x => x.e.id === 'f'));
+  assert.deepStrictEqual(Calendar.reminders(list, { today: '2026-12-11', lead: [7], late: 10 }).map(x => x.e.id)[0], 'e');
+});
+
+test('reminders: one notification per deadline and stage, never twice', () => {
+  const lead = [7, 1, 0];
+  assert.strictEqual(Calendar.stage(5, lead), '7');
+  assert.strictEqual(Calendar.stage(1, lead), '1');
+  assert.strictEqual(Calendar.stage(0, lead), '0');
+  assert.strictEqual(Calendar.stage(-2, lead), 'late');
+  assert.strictEqual(Calendar.stage(9, lead), null);
+  const rems = [{ e: { id: 'x' }, days: 5 }, { e: { id: 'y' }, days: 1 }];
+  assert.deepStrictEqual(Calendar.toNotify(rems, lead, {}).map(r => r.key), ['x@7', 'y@1']);
+  assert.deepStrictEqual(Calendar.toNotify(rems, lead, { 'x@7': '2026-12-10' }).map(r => r.key), ['y@1']);
+  assert.deepStrictEqual([0, 1, 3, -1, -4].map(Calendar.when), ['today', 'tomorrow', 'in 3 days', '1 day late', '4 days late']);
+});
+
+test('iCalendar export: one alarm at 9:00 per chosen lead time', () => {
+  const { list } = setup('be-self');
+  const text = Calendar.ics(list.slice(0, 1), { stamp: '20261210T000000Z', lead: [7, 1, 0] });
+  assert.deepStrictEqual(text.match(/TRIGGER:[^\r]+/g), ['TRIGGER:-PT159H', 'TRIGGER:-PT15H', 'TRIGGER:PT9H']);
 });

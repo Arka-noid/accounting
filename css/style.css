@@ -404,6 +404,38 @@ dialog.modal.cal-dialog { overflow: auto; }
   .fc.cal-grid .ev-title { font-size: 11px; }
   .fc.cal-grid .fc-daygrid-day-number { font-size: 12px; padding: 2px; }
 }
+/* reminders: the bell, its pop-up, done deadlines */
+.bell { position: relative; }
+.bell .badge { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.bell.late .badge { background: var(--bad); color: #fff; }
+.rems { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rem { display: grid; grid-template-columns: 96px 1fr auto; gap: 8px 12px; align-items: center; background: var(--panel); border-radius: var(--radius); padding: 10px 12px; border-left: 4px solid transparent; }
+.rem.today { border-left-color: var(--accent); }
+.rem.late { border-left-color: var(--bad); }
+.rem-when { font-weight: 800; font-size: 14px; }
+.rem.late .rem-when { color: var(--bad); }
+.rem-body { display: grid; gap: 2px; }
+.rem-body .muted { font-size: 13px; }
+.rem-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+dialog.modal.rem-dialog { overflow: auto; }
+.rem-dialog p { margin: 0; }
+.rem-dialog .small, #reminders .small { font-size: 13px; }
+#reminders h3 { margin: 16px 0 8px; }
+#reminders > p { margin: 8px 0 0; }
+fieldset.lead-pick { border: 0; padding: 0; margin: 0; }
+fieldset.lead-pick legend { padding: 0; margin-bottom: 6px; }
+fieldset.lead-pick:disabled { opacity: 0.5; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.chip:has(input:checked) { border-color: var(--ink); }
+.tag-done { background: var(--ok); color: #fff; }
+.cal-item.done { opacity: 0.6; }
+.cal-item.done .cal-title b { text-decoration: line-through; }
+.fc.cal-grid .ev-done { opacity: 0.5; }
+.fc.cal-grid .ev-done .ev-title { text-decoration: line-through; }
+@media (max-width: 720px) {
+  .rem { grid-template-columns: 1fr; }
+  .rem-act { justify-content: flex-start; }
+}
 .notes { margin: 8px 0 0; padding-left: 20px; }
 .notes li + li { margin-top: 6px; }
 @media (max-width: 720px) {

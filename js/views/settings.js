@@ -1,4 +1,4 @@
-/* Settings: you, VAT, expense categories, backups. */
+/* Settings: you, VAT, reminders, expense categories, backups. */
 (function () {
   'use strict';
   const { esc } = UI;
@@ -8,6 +8,15 @@
   function render(root) {
     const S = App.S, st = S.settings;
     const used = c => S.expenses.filter(e => e.category === c).length;
+    const rm = st.reminders, perm = Reminders.permission();
+    const LEAD = { 30: '30 days before', 14: '14 days before', 7: '7 days before', 3: '3 days before', 1: 'The day before', 0: 'On the day' };
+    const notifyHtml = perm === 'unsupported'
+      ? '<p class="muted">This browser cannot show notifications from a web page. Use the bell, or add the deadlines to your calendar app.</p>'
+      : perm === 'denied'
+        ? '<p class="muted">Notifications are blocked for this site. Allow them in the browser\'s site settings (the icon left of the address), then come back here.</p>'
+        : rm.notify && perm === 'granted'
+          ? '<p><b>Notifications are on in this browser.</b></p><div class="row"><button type="button" data-act="notify-test">Send a test notification</button><button type="button" data-act="notify-off">Turn off notifications</button></div>'
+          : '<div class="row"><button type="button" class="primary" data-act="notify-on">Turn on notifications</button></div>';
     root.innerHTML = `<div class="page-head"><h1>Settings</h1></div>
       <section class="card"><h2>You</h2><div class="form-grid">
         <div class="field"><label for="s-name">Your name or business name</label><input id="s-name" data-s="name" value="${esc(st.name)}"></div>
@@ -19,6 +28,18 @@
         <div class="field check wide"><label><input type="checkbox" data-s="vatRegistered"${st.vatRegistered ? ' checked' : ''}> I charge VAT on my invoices</label><small>Turn off under a small-business VAT exemption (franchise) or if your activity is exempt.</small></div>
         <div class="field"><label for="s-vat">Default VAT rate for new entries (%)</label><input id="s-vat" data-s="defaultVat" inputmode="decimal" value="${esc(st.defaultVat)}"></div>
       </div></section>
+
+      <section class="card" id="reminders"><h2>Reminders</h2>
+        <div class="form-grid">
+          <div class="field check wide"><label><input type="checkbox" data-r="on"${rm.on ? ' checked' : ''}> Remind me of tax deadlines</label><small>The bell at the top shows what is due soon or late for the active scenario (“${esc(App.scenario().name)}”). Mark a deadline paid or filed to stop its reminders.</small></div>
+          <fieldset class="field wide lead-pick"${rm.on ? '' : ' disabled'}><legend>When</legend>
+            <div class="row">${Store.LEADS.map(n => `<label class="chip"><input type="checkbox" data-lead="${n}"${rm.lead.includes(n) ? ' checked' : ''}> ${LEAD[n]}</label>`).join('')}</div></fieldset>
+          <div class="field check wide"><label><input type="checkbox" data-r="auto"${rm.auto ? ' checked' : ''}${rm.on ? '' : ' disabled'}> Also automatic direct debits</label><small>Such as the Spanish self-employed contribution, which is charged without you doing anything.</small></div>
+        </div>
+        <h3>Notifications</h3>
+        ${rm.on ? notifyHtml : '<p class="muted">Turn reminders on first.</p>'}
+        <p class="muted">The app has no server: notifications come from this app while it is open in a tab and signed in, even in the background. For reminders when it is closed, add the deadlines to your calendar app with <a href="#calendar">Add to my calendar (.ics)</a> on the Calendar page: its alarms follow the times chosen here. Notifications show the deadline but not the amount, since they can appear on a locked screen.</p>
+      </section>
 
       <section class="card"><h2>Expense categories</h2>
         <p class="muted">Renaming a category updates your expenses and the scenario lines that use it.</p>
@@ -55,7 +76,14 @@
       </section>`;
 
     root.addEventListener('change', e => {
-      const el = e.target, k = el.dataset.s; if (!k) return;
+      const el = e.target;
+      if (el.dataset.r) { rm[el.dataset.r] = el.checked; App.save(); App.render(); return; }
+      if (el.dataset.lead) {
+        const n = +el.dataset.lead;
+        rm.lead = Store.LEADS.filter(x => (x === n ? el.checked : rm.lead.includes(x)));
+        App.save(); App.render(); return;
+      }
+      const k = el.dataset.s; if (!k) return;
       st[k] = el.type === 'checkbox' ? el.checked : k === 'defaultVat' ? UI.parseNum(el.value) : el.value;
       App.save(); App.render();
     });
@@ -82,7 +110,12 @@
         if (!out) return;
         try { await App.changeCode(out.code); App.render(); alert('Done. From now on, open this account with the new code.'); }
         catch (err) { alert('Could not change the code: ' + err.message); }
-      } else if (d.act === 'signout') Account.signOut();
+      } else if (d.act === 'notify-on') {
+        const p = await Reminders.enable();
+        if (p !== 'granted') App.flash('Not allowed', true);
+      } else if (d.act === 'notify-off') Reminders.disable();
+      else if (d.act === 'notify-test') { if (!(await Reminders.test())) App.flash('Notifications are not allowed', true); }
+      else if (d.act === 'signout') Account.signOut();
       else if (d.act === 'setup') App.startSetup();
       else if (d.act === 'delete-account') {
         if (!confirm('Delete this account and all its invoices, expenses, scenarios and settings from this browser? Download a backup first if you may need them.')) return;
