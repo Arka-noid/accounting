@@ -12,21 +12,26 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 |---|---|
 | `index.html` | Sign-in screen (`#login`) and the app shell (`#app`, hidden until sign-in). `Account.gate()` loads the app scripts in order. |
 | `js/account.js` | Accounts: a 4–8 digit code opens its own data. One PBKDF2-SHA256 run on the code gives the account id (`accounting-acct-<id>` in localStorage) and an AES-GCM key that encrypts the whole state. No server: accounts live in one browser. `gate()` hands the opened account to `app.js` as `window.ACCOUNT`, which deletes it. |
-| `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection) and `run()` (evaluates a scenario). No DOM. |
-| `js/presets.js` | Ready-made scenarios as line items, and `SOURCES` (citations). |
+| `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection), `estimate()` (books from your own yearly figures), `applyProfile()` (your inputs over a scenario) and `run()` (evaluates a scenario). No DOM. |
+| `js/presets.js` | Ready-made scenarios as line items, `SOURCES` (citations), who fills in each value (`INPUTS`, `CHOICES`) and the wizard's questions per section (`SECTION_ASK`). |
 | `js/calendar.js` | Tax calendar: due-date rules per country and status (`KINDS`), working-day shifts, per-year `OVERRIDES` when a government moves a deadline, amounts from a scenario, `.ics` export. Pure. |
 | `js/optimize.js` | The optimiser: `maximize()` (coordinate search over a scenario's levers and the mixed-use expenses), `minIncome()` (bisection on income), `marginal()`, `curve()`, `best()`, and `worth()` (cash plus weighted savings). Pure. |
 | `js/store.js` | State shape, demo data, migration from the v1 state, `repair()` on load. Pure. |
 | `js/ui.js` | Shared helpers: escaping, number formats, the dialog form, downloads, CSV. |
+| `js/inputs.js` | Your inputs: grouping a scenario's input and choice values, a draft that commits on save, the dashboard's "Your inputs" pop-up (`Inputs.dialog`). Used by the dashboard, the Scenarios page and the wizard. |
 | `js/app.js` | State loading and saving, the hash router, the scenario select, the breakdown table, the split bar. |
-| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `compare`, `optimize`, `scenarios`, `settings`. Each registers `Views.<page> = { render(root) }`. |
+| `js/views/*.js` | One file per page: `dashboard`, `entries` (Income and Expenses), `vat`, `calendar`, `compare`, `optimize`, `scenarios`, `settings`, and `setup` (the setup wizard, route `#setup`, not in the nav). Each registers `Views.<page> = { render(root) }`. |
 | `css/style.css` | All styles: one design system, light and dark via `light-dark()`. |
 | `tests/*.test.js` | `node:test` suites. |
 
 ## The scenario model
 
 - A scenario is `{ id, name, description, group, values: [{ key, label, value, unit }], lines: [...] }`. Ready-made ones also carry `preset` (their id) and `edited`.
-- A value with `unit: 'yesno'` shows as a checkbox and holds 1 or 0. A **special regime** (expat regimes, start-up rates) is a yes/no value that also carries `requires` (the conditions, as sentences), `note` (what it changes), `sources`, and optionally `check` (a formula that must hold, e.g. a minimum pay) with `checkFail`. It also carries `years`, its legal duration (`Engine.overYears` turns it off after that). It is always off by default, and the dashboard and Scenarios page show it as a checkbox in a "Special tax regimes" card; ticking it opens a pop-up with the note, requirements and sources to confirm (`App.bindRegimes`). Its lines use it with `if(...)` and `hideZero`.
+- Every ready-made value has a `kind`, set by key in `js/presets.js` (tested):
+  - `input`: a fact about you (household, other income, pension saving, living abroad, local surcharges). The account keeps it once in `S.profile.values`, and `Engine.applyProfile` lays it over every scenario that has that key. Use `App.effective(scn)` (or `App.result`) for every calculation, never the raw scenario.
+  - `choice`: a figure of one scenario (director pay, contract salary, accountant, benefits package, special regimes), kept in the scenario.
+  - `rule` (anything else): rates, caps, thresholds. Only rules show on the Scenarios page; inputs and choices are filled in from the dashboard's **Your inputs** pop-up and the setup wizard. Your own scenarios pick a kind per value. `Store.repair` copies `kind` onto edited presets.
+- A value with `unit: 'yesno'` shows as a checkbox and holds 1 or 0. A **special regime** (expat regimes, start-up rates) is a yes/no value that also carries `requires` (the conditions, as sentences), `note` (what it changes), `sources`, and optionally `check` (a formula that must hold, e.g. a minimum pay) with `checkFail`. It also carries `years`, its legal duration (`Engine.overYears` turns it off after that). It is always off by default, and the dashboard and the Your inputs pop-up show it as a checkbox; ticking it opens a pop-up with the note, requirements and sources to confirm (`App.bindRegimes`, `App.regimeDialog`). Its lines use it with `if(...)` and `hideZero`.
 - A value may carry `section`: the Scenarios page shows each section as a collapsible group (open when a value differs from the ready-made default). Sections follow the legal category: Benefits in kind, Pension and savings, Other income, Equity pay, Salary in a foreign currency, Household, Living or working abroad. Optional blocks (benefits in kind and the like) are values that default to 0 and `hideZero` lines, so a scenario's figures do not change until they are filled in. Taxable pay that is not part of the invoiced income (benefits in kind, other income, deductions) is summed in an `extra_taxable` info line (`benefits_taxable` + `other_taxable`), which the tax base adds. The builders are `beBenefit*`/`esBenefit*`/`itBenefit*` and `extraValues`/`extraLines` in `js/presets.js`.
 - A line is `{ key, label, effect, bucket, calc, hideZero, display, note, sources }`:
   - `effect`: `add` | `subtract` | `subtotal` | `info`;
@@ -35,6 +40,8 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 - Any number in a `calc` may be a number or a formula string, bracket limits and rates included. Names: value keys, line keys, `total` (the running total before the line), `income`, `vat`, `expenses`, `expenses_deductible`, `expenses_nondeductible`, `months`.
 - `run()` iterates the whole list until the values settle (at most 200 passes). Lines may refer to later lines.
 - Each result line carries `rule`, the rate it applied (`percent`: `rate`; progressive `scale`: `average` and `marginal`), shown in the breakdown's Rule column. A tax that is one rate times an amount, or rates on slices of an amount, should be a `pct` or `scale` line rather than a `formula`, so its rate shows (tested for every preset's tax lines).
+- The dashboard's basis is `S.basis`: `entries`, `projection` or `estimate` (your yearly figures in `S.settings.estimate`, through `Engine.estimate`). `App.books()` follows it.
+- A new account starts empty with `S.setup = { done: false, step }`: the setup wizard opens until it is finished. A state without `setup` belongs to an existing user and counts as done. Steps with nothing to ask for the chosen scenario are skipped; optional sections come from the values' `section` and `Presets.SECTION_ASK`.
 - Comparisons: `runAt(scenario, books, x)` runs at another income (or contract salary), `solveIncome()` finds the income for a target net by bisection, `overYears()` runs the first years with `company_year` moving on.
 - A scenario may carry `optimize: { levers: [{ key, min, max, step }], constraints: [{ expr, label }] }`: the values the Optimise page may change (bounds can be formulas, e.g. `'income'`, `'ps_cap2'`) and conditions a result must meet (e.g. `company_profit >= 0`). A ticked regime's `check` is a condition too. Presets define them in `OPTIMIZE` in `js/presets.js`; `Store.repair` copies them onto edited presets.
 - A subtract line may carry `worth: 'pension' | 'company' | 'perk'`: money that is not cash but is worth something to you (pension saving, profit kept in the company, a benefit you would buy anyway). `Optimize.worth()` adds it to `net` at the user's weights (default 80 / 70 / 100 %). An empty `worth` means the user said it is worth nothing; `Store.repair` only fills a missing one.
@@ -59,7 +66,8 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 
 1. Write it in `js/presets.js` with the builders there (`add`, `sub`, `info`, `subtotal`, `data`, `fixed`, `pct`, `scale`, `fx`): a unique `id`, a `group` (the drop-down group), `values` and `lines`. Cite sources.
 2. Add a test in `tests/engine.test.js`, ideally against a figure from an official simulator or the provider's own worked example.
-3. Existing saved states pick it up automatically (`Store.repair`).
+3. Give its values a kind: add the keys of facts about you to `INPUTS` and of the scenario's own figures to `CHOICES` in `js/presets.js` (everything else is a rule).
+4. Existing saved states pick it up automatically (`Store.repair`).
 
 ## Commands
 

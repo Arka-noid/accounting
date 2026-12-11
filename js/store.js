@@ -13,7 +13,7 @@
   const uid = () => Math.random().toString(36).slice(2, 10);
   const pad = n => String(n).padStart(2, '0');
 
-  const settings = () => ({ name: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice() });
+  const settings = () => ({ name: '', country: '', locale: 'fr-BE', currency: 'EUR', vatRegistered: true, defaultVat: 21, categories: CATEGORIES.slice(), estimate: { income: 0, expenses: 0 } });
 
   /** Demo year: 12 invoices of 8 800 € (two not paid yet) and 5 400 € of expenses. */
   function demo(year) {
@@ -120,6 +120,9 @@
     const c = s.settings.compare && typeof s.settings.compare === 'object' ? s.settings.compare : {};
     s.settings.compare = { hours: +c.hours > 0 ? +c.hours : 0, target: +c.target > 0 ? +c.target : 3000, picked: Array.isArray(c.picked) ? c.picked.filter(x => typeof x === 'string').slice(0, 6) : [], colors: c.colors && typeof c.colors === 'object' ? c.colors : {} };
     s.settings.optimize = optimizeSettings(s.settings.optimize, s.settings.compare);
+    const est = s.settings.estimate && typeof s.settings.estimate === 'object' ? s.settings.estimate : {};
+    s.settings.estimate = { income: Math.max(+est.income || 0, 0), expenses: Math.max(+est.expenses || 0, 0) };   // your own yearly figures, for the 'estimate' basis
+    if (!['', 'BE', 'ES', 'IT', 'other'].includes(s.settings.country)) s.settings.country = '';
     if (!Array.isArray(s.settings.categories) || !s.settings.categories.length) s.settings.categories = CATEGORIES.slice();
     for (const k of ['income', 'expenses', 'scenarios']) if (!Array.isArray(s[k])) s[k] = base[k];
     for (const p of Presets.presets()) {
@@ -155,7 +158,7 @@
     s.profile.values = {};
     for (const k of Object.keys(pv)) if (Number.isFinite(+pv[k]) && pv[k] !== '' && pv[k] !== null) s.profile.values[k] = +pv[k];
     if (!s.year) s.year = base.year;
-    if (!s.basis) s.basis = 'entries';
+    if (!['entries', 'projection', 'estimate'].includes(s.basis)) s.basis = 'entries';
     // a state saved before the setup wizard existed belongs to someone already set up
     if (!s.setup || typeof s.setup !== 'object') s.setup = { done: true, step: 0 };
     s.setup = { done: !!s.setup.done, step: Math.max(0, Math.floor(+s.setup.step || 0)) };

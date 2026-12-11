@@ -38,6 +38,11 @@
         </div>
       </section>
 
+      <section class="card"><h2>Setup wizard</h2>
+        <p class="muted">Go through the questions again: your country, how you work, an estimate of your year, your household and the optional figures. Your entries are not touched.</p>
+        <button type="button" data-act="setup">Start the setup wizard</button>
+      </section>
+
       <section class="card"><h2>Account</h2>
         <p class="muted">${S.accountHint ? `This account opens with the code ending in <b>${esc(S.accountHint)}</b>. ` : ''}Its data is encrypted in this browser with that code. Nobody can recover a lost code: keep a backup.</p>
         <div class="row">
@@ -78,6 +83,7 @@
         try { await App.changeCode(out.code); App.render(); alert('Done. From now on, open this account with the new code.'); }
         catch (err) { alert('Could not change the code: ' + err.message); }
       } else if (d.act === 'signout') Account.signOut();
+      else if (d.act === 'setup') App.startSetup();
       else if (d.act === 'delete-account') {
         if (!confirm('Delete this account and all its invoices, expenses, scenarios and settings from this browser? Download a backup first if you may need them.')) return;
         if (prompt('Type DELETE to confirm.') !== 'DELETE') return;

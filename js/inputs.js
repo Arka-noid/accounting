@@ -47,13 +47,25 @@
     const S = App.S, profile = Object.assign({}, S.profile.values), choices = {}, touched = new Set();
     const d = {
       scn, profile, choices, touched,
-      value: v => (v.kind === 'input' ? (touched.has(v.key) || v.key in profile ? +profile[v.key] : +v.value || 0) : (v.key in choices ? choices[v.key] : +v.value || 0)),
+      value: v => (v.kind === 'input' ? (v.key in profile ? +profile[v.key] : +v.value || 0) : (v.key in choices ? choices[v.key] : +v.value || 0)),
       set(key, kind, value) { if (kind === 'input') { profile[key] = value; touched.add(key); } else choices[key] = value; },
+      /** Back to the ready-made figure: an input leaves the profile, a figure of the scenario takes the preset's (or stays, in your own scenario). */
+      reset(v) {
+        if (v.kind === 'input') { delete profile[v.key]; touched.add(v.key); return; }
+        const orig = scn.preset && Presets.preset(scn.preset), o = orig && orig.values.find(x => x.key === v.key);
+        if (o) choices[v.key] = +o.value || 0;
+      },
+      /** Whether a figure differs from the ready-made one. */
+      changed(v) {
+        if (v.kind === 'input') return v.key in profile && +profile[v.key] !== (+v.value || 0);
+        const orig = scn.preset && Presets.preset(scn.preset), o = orig && orig.values.find(x => x.key === v.key);
+        return d.value(v) !== (o ? +o.value || 0 : 0);
+      },
       /** The scenario as it would be with this draft. */
       scenario: () => Engine.applyProfile(Engine.withValues(scn, choices), { values: profile }),
       commit() {
         let edited = false;
-        for (const k of touched) S.profile.values[k] = profile[k];
+        for (const k of touched) { if (k in profile) S.profile.values[k] = profile[k]; else delete S.profile.values[k]; }
         for (const [k, x] of Object.entries(choices)) {
           const v = scn.values.find(y => y.key === k);
           if (v && +v.value !== +x) { v.value = x; edited = true; }

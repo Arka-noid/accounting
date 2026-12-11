@@ -42,7 +42,11 @@
   }
 
   // ---------- data ----------
-  const books = (opts) => Engine.aggregate(S, Object.assign({ year: S.year, project: S.basis === 'projection', today: UI.today() }, opts || {}));
+  /** Your own estimate for the year, as books (the dashboard's "Your estimate"). */
+  const estimateBooks = () => { const st = S.settings; return Engine.estimate({ income: st.estimate.income, expenses: st.estimate.expenses, vatRate: st.vatRegistered ? st.defaultVat : 0, hours: st.compare.hours }); };
+  /** The year's books on the chosen basis. opts.project (true or false) asks for entries, projected or not. */
+  const books = (opts) => (S.basis === 'estimate' && !(opts && 'project' in opts) ? estimateBooks()
+    : Engine.aggregate(S, Object.assign({ year: S.year, project: S.basis === 'projection', today: UI.today() }, opts || {})));
   const scenario = id => S.scenarios.find(x => x.id === (id || S.active)) || S.scenarios[0];
   /** A scenario with your own figures (the profile) laid over its input values. Use it for every calculation. */
   const effective = scn => Engine.applyProfile(scn, S.profile);
@@ -212,7 +216,7 @@
     Views[page].render(root);
     topH();
     const cur = $('#nav [aria-current]'); if (cur && $('#nav').scrollWidth > $('#nav').clientWidth) $('#nav').scrollLeft = cur.offsetLeft - 16;
-    document.title = (PAGES.find(p => p[0] === page) || [, 'Accounting'])[1] + ' · Accounting';
+    document.title = (PAGES.find(p => p[0] === page) || [, page === 'setup' ? 'Setup' : 'Accounting'])[1] + ' · Accounting';
   }
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
   // Sticky elements sit just under the header, whose height changes on small screens.
@@ -220,7 +224,11 @@
   window.addEventListener('resize', topH);
   $('#year').addEventListener('change', e => { S.year = +e.target.value; save(); render(); });
 
+  /** Start the setup wizard again from its first question. */
+  function startSetup() { S.setup.step = 0; save(); go('setup'); }
+
   if (ACC.isNew || ACC.adopt) write();   // a new account exists as soon as it is opened
-  window.App = { S, save, write, changeCode, deleteAccount, flash, books, scenario, effective, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, regimeDialog, BUCKETS, years };
+  if (!S.setup.done) history.replaceState(null, '', '#setup');   // a new account starts with the setup wizard
+  window.App = { S, save, write, changeCode, deleteAccount, startSetup, flash, books, estimateBooks, scenario, effective, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, regimeDialog, BUCKETS, years };
   render();
 })();

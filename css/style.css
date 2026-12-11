@@ -456,3 +456,33 @@ details.vgroup > .form-grid { padding: 4px 14px 14px; }
   dialog.modal.inputs-dialog form { padding: 16px; padding-bottom: 0; }
   dialog.modal.inputs-dialog .form-preview { flex: 1 1 100%; }
 }
+
+/* ---------- setup wizard ---------- */
+.wizard { max-width: 780px; margin: 0 auto; display: grid; gap: 16px; }
+.wizard h1 { margin: 0; outline: none; }
+.wizard > p, .w-body > p { margin: 0; }
+.w-body { display: grid; gap: 16px; }
+.w-progress { margin: 0; font-size: 14px; font-weight: 600; }
+.w-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; }
+.w-bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.w-sub { margin: 4px 0 0; font-size: 16px; }
+.w-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.w-choice legend { font-weight: 700; margin-bottom: 8px; }
+.w-option { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.w-option:has(input:checked) { border-color: var(--ink); background: var(--panel); }
+.w-option input { margin-top: 2px; flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--ink); }
+.w-option span { display: grid; gap: 2px; min-width: 0; }
+.w-option small { color: var(--muted); font-size: 13px; }
+.w-block { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 0; display: grid; gap: 12px; min-width: 0; }
+.w-block legend { font-weight: 700; padding: 0 4px; }
+.w-block .seg-toggle label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.w-block .seg-toggle label:has(input:checked) { background: var(--ink); color: var(--bg); }
+.w-block .seg-toggle label { position: relative; }
+.w-block .seg-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.w-block .seg-toggle label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.w-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 16px; }
+.w-foot .form-preview { flex: 1 1 100%; }
+@media (max-width: 720px) {
+  .w-foot .grow { display: none; }
+  .w-foot button { flex: 1 1 auto; }
+}

@@ -158,7 +158,7 @@
         </div>
         <div class="form-grid">
           ${o.mode === 'max' ? `<div class="field"><label for="optInvoice">Invoiced in the year (excl. VAT)</label><input id="optInvoice" inputmode="decimal" value="${o.invoice ? esc(number(o.invoice)) : ''}" placeholder="${esc(number(Math.round(a.income)))}">
-            <small>Empty: your books${S.basis === 'projection' ? ', projected' : ''} (${money(a.income)}). For an employer of record, what the company spends on you.</small></div>`
+            <small>Empty: your books${S.basis === 'projection' ? ', projected' : S.basis === 'estimate' ? ' (your estimate)' : ''} (${money(a.income)}). For an employer of record, what the company spends on you.</small></div>`
           : `<div class="field"><label for="optTarget">You want, per month</label><input id="optTarget" inputmode="decimal" value="${esc(number(o.target))}"><small>Total value to you, as counted below: ${money(o.target * 12)} a year.</small></div>
             <div class="field"><label for="optHours">Hours you work in a year</label><input id="optHours" inputmode="decimal" value="${esc(number(hours))}"><small>Shared with Compare. About 1 600 h is 46 weeks of 35 h.</small></div>`}
         </div>

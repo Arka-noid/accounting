@@ -12,19 +12,25 @@ A simple personal accountant in the browser. Book your invoices and expenses, ke
 
 | Page | What it does |
 |---|---|
-| **Dashboard** | The year at a glance: income, expenses, profit, unpaid invoices, a monthly chart, and, for the scenario you pick, what you keep, the taxes and contributions, how much to set aside from every invoice, and the VAT due this quarter. Switch between *entries so far* and a *projected full year*. Compare every scenario on the same books. |
+| **Dashboard** | The year at a glance: income, expenses, profit, unpaid invoices, a monthly chart, and, for the scenario you pick, what you keep, the taxes and contributions, how much to set aside from every invoice, and the VAT due this quarter. Switch between *entries so far*, a *projected full year* and *your estimate* of the year. **Your inputs** opens your own figures (household, other income, pay, benefits, special regimes) with a live preview. Compare every scenario on the same books. |
 | **Income** | Your invoices: date, number, client, description, hours × rate per hour or an amount, in euros or another currency with its exchange rate, the VAT treatment (domestic, EU reverse charge, outside the EU, exempt) with the mention to print, paid or unpaid. Search, filter, export to CSV. All totals are in euros. |
 | **Expenses** | Your costs: date, supplier, description, category, amount (any currency, converted to euros), VAT, and the deductible share. Totals by category. |
 | **VAT** | Per quarter: VAT collected, VAT on expenses, balance to pay or refund, and the EU and non-EU sales to report. |
 | **Calendar** | The year's tax, VAT and social contribution deadlines for the scenario's country and status (Belgium, Spain, Italy: self-employed, company, employee), with amounts estimated from the scenario and your books, sources, and an `.ics` file for your calendar app. |
 | **Compare** | Every scenario on the same books: what you keep per year, per month and per hour worked; the income (or, for an employer of record, the gross salary) needed to keep a target per month; leave, sickness and pension cover; a chart of what you keep against income, to see where one status starts to beat another; and the first five years, as a company's early-year rates and special regimes end. |
 | **Optimise** | The values of a scenario that leave you the most: director pay and dividends, pension saving, meal vouchers and other tax-free benefits, and mixed-use expenses (home office, car, phone…) run through your activity or company for their business share. Two goals: the most from a given invoice total, or the least to invoice (a year, per hour, per day) for what you want. Money set aside counts at the weight you give it. Also: what the next 1 000 € invoiced, spent or saved is worth, a chart of one value across its range, and every structure of a country ranked at its own best mix. |
-| **Scenarios** | Ready-made scenarios and your own, built from line items. |
-| **Settings** | Your name, number format, VAT registration, expense categories, backup and restore, CSV export. |
+| **Scenarios** | Ready-made scenarios and your own, built from line items: their rules and rates. Your own figures are in *Your inputs*. |
+| **Settings** | Your name, number format, VAT registration, expense categories, backup and restore, CSV export, the setup wizard, your account (change the code, delete it). |
+| **Setup wizard** | Opens for a new account, and from the dashboard or Settings at any time: your country, how you work (the scenario), an estimate of your year and VAT, the figures your scenario needs, your household, optional blocks (other income, pension, benefits, equity pay, living abroad) behind a yes/no question, and special regimes. Only the first three steps are needed; *Finish later* keeps your place. |
 
 ## Scenarios
 
-A scenario is a list of **line items** worked through from top to bottom on a running total, plus **your values**: the numbers you may want to change, such as rates, salaries and thresholds.
+A scenario is a list of **line items** worked through from top to bottom on a running total, plus **values** the lines use by name. Each value is filled in by:
+- **you, for every scenario**: facts such as your children, other income or pension saving, kept once per account;
+- **you, for this scenario**: its own figures, such as director pay, a contract salary or a company car;
+- **the rules**: rates, caps and thresholds, edited on the Scenarios page.
+
+The first two are filled in from *Your inputs* on the dashboard and in the setup wizard.
 
 Each line:
 - **adds** to the total, **subtracts** from it, shows a **subtotal**, or is **information only**;
@@ -63,7 +69,7 @@ Ready-made scenarios (2026 rules, each line cites its source):
 | EOR employee, e.g. Rippling (Belgium, Spain, Italy) | A foreign company employs you through an employer of record. From the company's budget (your income entries, or a contract gross salary): the EOR fee, employer contributions, then local payroll. Optional special regimes: the Belgian inpatriate regime, Spain's Beckham law and Italy's regime for people moving to Italy |
 | Any country (generic) | Social contributions as a percentage, a tax scale and an allowance |
 
-Special tax regimes (expat regimes, the Italian 5 % start-up rate) are never applied by default. Each one is a checkbox in a *Special tax regimes* card on the dashboard and the Scenarios page. Ticking it opens a pop-up with what it changes, its requirements and links to the official texts, where you confirm with *Apply*; the ⓘ button opens the same pop-up at any time. If a condition the app can check is not met (Belgium's 70 000 € minimum pay), the card says so and the regime is not applied.
+Special tax regimes (expat regimes, the Italian 5 % start-up rate) are never applied by default. Each one is a checkbox in a *Special tax regimes* card on the dashboard and in *Your inputs*. Ticking it opens a pop-up with what it changes, its requirements and links to the official texts, where you confirm with *Apply*; the ⓘ button opens the same pop-up at any time. If a condition the app can check is not met (Belgium's 70 000 € minimum pay), the card says so and the regime is not applied.
 
 Edit any of them: a ready-made scenario shows *(edited)* and can be reset. **Duplicate** makes your own copy, **New scenario** starts from a blank one or a copy, and scenarios can be exported and imported as JSON.
 

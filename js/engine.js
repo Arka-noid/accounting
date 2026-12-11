@@ -207,6 +207,21 @@
     };
   }
 
+  /**
+   * Books for a year from your own estimate instead of entries: { income, expenses, vatRate, hours }.
+   * Spread evenly over the months; the expenses count as fully deductible, in the category 'Other'.
+   */
+  function estimate(e) {
+    e = e || {};
+    const x = Math.max(+e.income || 0, 0), y = Math.max(+e.expenses || 0, 0), vat = x * Math.max(+e.vatRate || 0, 0) / 100;
+    const a = withExpense(withIncome(aggregate({ income: [], expenses: [] }, {}), x), y, 'Other', 100);
+    return Object.assign(a, {
+      vat, hours: Math.max(+e.hours || 0, 0), estimate: true,
+      months: Array.from({ length: 12 }, () => ({ income: x / 12, expenses: y / 12 })),
+      quarters: a.quarters.map(q => Object.assign({}, q, { collected: vat / 4, due: vat / 4, domestic: x / 4 }))
+    });
+  }
+
   /** How VAT applies to an invoice. Only 'domestic' charges VAT; the others carry a mention on the invoice instead. */
   const VAT_RULES = {
     domestic: { label: 'Domestic: charge VAT', short: '' },
@@ -406,5 +421,5 @@
     return out;
   }
 
-  return { VAT_RULES, run, aggregate, withValues, applyProfile, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
+  return { VAT_RULES, run, aggregate, estimate, withValues, applyProfile, withIncome, withExpense, runAt, solveIncome, overYears, progressive, band, compile, namesIn, num, validate, FormulaError, RESERVED, BUCKETS };
 });

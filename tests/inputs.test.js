@@ -64,3 +64,21 @@ test('inputs: repair drops figures that are not numbers from the profile', () =>
   const s = Store.repair({ income: [], expenses: [], profile: { values: { children: '2', bad: 'x', none: null } } }, '2026-12-10');
   assert.deepStrictEqual(s.profile.values, { children: 2 });
 });
+
+test('estimate: books from your yearly figures run like entries', () => {
+  const a = Engine.estimate({ income: 60000, expenses: 3000, vatRate: 21, hours: 1600 });
+  assert.deepStrictEqual([a.income, a.expenses, a.deductible, a.vat, a.hours, a.estimate], [60000, 3000, 3000, 12600, 1600, true]);
+  assert.strictEqual(a.months.reduce((t, m) => t + m.income, 0), 60000);
+  const s = Store.fresh('2026-12-10', { empty: true });
+  const r = Engine.run(s.scenarios.find(x => x.id === 'be-self'), a);
+  assert.strictEqual(r.income, 60000);
+  assert.ok(r.net > 0 && r.net < 60000);
+  assert.deepStrictEqual(Engine.estimate({}).income, 0);
+});
+
+test('estimate: repair keeps a valid basis and estimate, and fixes the rest', () => {
+  const s = Store.repair({ income: [], expenses: [], basis: 'estimate', settings: { estimate: { income: '50000', expenses: -5 }, country: 'BE' } }, '2026-12-10');
+  assert.deepStrictEqual([s.basis, s.settings.estimate.income, s.settings.estimate.expenses, s.settings.country], ['estimate', 50000, 0, 'BE']);
+  const t = Store.repair({ income: [], expenses: [], basis: 'nonsense', settings: { country: 'XX' } }, '2026-12-10');
+  assert.deepStrictEqual([t.basis, t.settings.country, t.settings.estimate.income], ['entries', '', 0]);
+});

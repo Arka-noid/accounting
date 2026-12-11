@@ -101,7 +101,7 @@
       return `${money(x.need.income)} a year<div class="sub">${money(x.need.income / hours)} per hour</div>`;
     };
     root.innerHTML = `<div class="page-head"><h1>Compare ${S.year}</h1></div>
-      <p class="muted">Every scenario on the same books${S.basis === 'projection' ? ', projected to the full year' : ''}: income ${money(a.income)}, expenses ${money(a.expenses)}. An employer-of-record scenario uses the income as the client's budget unless it has a contract salary.</p>
+      <p class="muted">Every scenario on the same books${S.basis === 'projection' ? ', projected to the full year' : S.basis === 'estimate' ? ' (your estimate)' : ''}: income ${money(a.income)}, expenses ${money(a.expenses)}. An employer-of-record scenario uses the income as the client's budget unless it has a contract salary.</p>
       <div class="card"><div class="form-grid">
         <div class="field"><label for="cmpHours">Hours you work in a year</label><input id="cmpHours" inputmode="decimal" value="${esc(number(hours))}">
           <small>${booked ? `Your invoices${S.basis === 'projection' ? ', projected,' : ''} have ${number(booked)} h.` : 'About 1 600 h is 46 weeks of 35 h.'} Count the hours actually worked: an employee's paid leave and holidays are not hours worked.</small></div>
