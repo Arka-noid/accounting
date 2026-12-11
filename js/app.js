@@ -214,6 +214,7 @@
     root.className = 'view view-' + page;
     $('#page').replaceChildren(root);
     Views[page].render(root);
+    if (window.Reminders) Reminders.refresh();
     topH();
     const cur = $('#nav [aria-current]'); if (cur && $('#nav').scrollWidth > $('#nav').clientWidth) $('#nav').scrollLeft = cur.offsetLeft - 16;
     document.title = (PAGES.find(p => p[0] === page) || [, page === 'setup' ? 'Setup' : 'Accounting'])[1] + ' · Accounting';
@@ -231,4 +232,5 @@
   if (!S.setup.done) history.replaceState(null, '', '#setup');   // a new account starts with the setup wizard
   window.App = { S, save, write, changeCode, deleteAccount, startSetup, flash, books, estimateBooks, scenario, effective, result, render, go, markEdited, scenarioOptions, breakdownTable, splitBar, lineValue, sourcesHtml, regimesHtml, bindRegimes, regimeDialog, BUCKETS, years };
   render();
+  Reminders.start();
 })();

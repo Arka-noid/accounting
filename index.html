@@ -7,7 +7,7 @@
 <title>Accounting</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=0.13.0">
+<link rel="stylesheet" href="css/style.css?v=0.15.0">
 </head>
 <body>
 <section id="login" class="login" hidden aria-labelledby="loginTitle">
@@ -34,6 +34,7 @@
     <div class="top-right">
       <label class="sr" for="year">Year</label><select id="year" aria-label="Year"></select>
       <span id="saved" class="saved" role="status" aria-live="polite"></span>
+      <button type="button" id="bell" class="icon bell" aria-label="Reminders" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge" hidden></span></button>
       <span id="acct" class="acct muted"></span><button type="button" id="logoutBtn">Sign out</button>
     </div>
   </header>
@@ -41,7 +42,7 @@
   <footer class="foot muted">Estimates for planning, not tax advice: rates change every year, so check them with an accountant. <span class="pill official">Official</span> government source · <span class="pill provider">Provider</span> the organisation's own documents · <span class="pill secondary">Secondary</span> accountant or publisher. Your data stays in this browser.</footer>
 </div>
 
-<script src="js/account.js?v=0.13.0"></script>
-<script>Account.gate(['js/ui.js?v=0.13.0', 'js/engine.js?v=0.13.0', 'js/presets.js?v=0.13.0', 'js/store.js?v=0.13.0', 'js/calendar.js?v=0.13.0', 'js/optimize.js?v=0.13.0', 'js/inputs.js?v=0.13.0', 'js/views/dashboard.js?v=0.13.0', 'js/views/entries.js?v=0.13.0', 'js/views/vat.js?v=0.13.0', 'js/views/calendar.js?v=0.13.0', 'js/views/compare.js?v=0.13.0', 'js/views/optimize.js?v=0.13.0', 'js/views/scenarios.js?v=0.13.0', 'js/views/settings.js?v=0.13.0', 'js/views/setup.js?v=0.13.0', 'js/app.js?v=0.13.0']);</script>
+<script src="js/account.js?v=0.15.0"></script>
+<script>Account.gate(['js/ui.js?v=0.15.0', 'js/engine.js?v=0.15.0', 'js/presets.js?v=0.15.0', 'js/store.js?v=0.15.0', 'js/calendar.js?v=0.15.0', 'js/vendor/fullcalendar.min.js?v=0.15.0', 'js/optimize.js?v=0.15.0', 'js/inputs.js?v=0.15.0', 'js/views/dashboard.js?v=0.15.0', 'js/views/entries.js?v=0.15.0', 'js/views/vat.js?v=0.15.0', 'js/views/calendar.js?v=0.15.0', 'js/views/compare.js?v=0.15.0', 'js/views/optimize.js?v=0.15.0', 'js/views/scenarios.js?v=0.15.0', 'js/views/settings.js?v=0.15.0', 'js/views/setup.js?v=0.15.0', 'js/reminders.js?v=0.15.0', 'js/app.js?v=0.15.0']);</script>
 </body>
 </html>

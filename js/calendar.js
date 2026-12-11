@@ -69,6 +69,108 @@
     'it-saldo-2026': { date: '2026-07-20', why: 'Moved from 30 June to 20 July for ISA subjects and flat-rate taxpayers (DL 89/2026), with no surcharge.', sources: [S.it_dl89, S.it_dl89b] }
   };
 
+  // ---------- how to pay or file ----------
+  /* Per deadline: where to do it (official links, the first is the main one) and the steps. Links are
+   * government sites only; where there is no online payment (a private social insurance fund, a bank
+   * transfer, a meeting) the steps say what to do instead. */
+  const L = {
+    myminfin: { t: 'MyMinfin (FPS Finance)', u: 'https://finances.belgium.be/fr/E-services/MyMinfin' },
+    be_va_pay: { t: 'FPS Finance: making advance payments', u: 'https://fin.belgium.be/fr/particuliers/paiements-remboursements/paiements/faire-et-gerer-mes-versements-anticipes' },
+    be_va_co: { t: 'FPS Finance: advance payments of companies', u: 'https://finances.belgium.be/fr/entreprises/impot_des_societes/versements_anticipes' },
+    intervat: { t: 'Intervat (FPS Finance)', u: 'https://finances.belgium.be/fr/E-services/Intervat' },
+    be_vat_pay: { t: 'FPS Finance: paying VAT', u: 'https://finances.belgium.be/fr/entreprises/tva/paiement-remboursement/paiement' },
+    taxonweb: { t: 'Tax-on-web (FPS Finance)', u: 'https://finances.belgium.be/fr/E-services/Tax-on-web' },
+    nbb: { t: 'National Bank of Belgium: filing procedure', u: 'https://www.nbb.be/en/central-balance-sheet-office/preparation-and-filing/when-and-how-file/filing-procedure' },
+    es_303: { t: 'AEAT: modelo 303', u: 'https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G414.shtml' },
+    es_130: { t: 'AEAT: modelo 130', u: 'https://sede.agenciatributaria.gob.es/Sede/procedimientos/G601.shtml' },
+    es_111: { t: 'AEAT: modelo 111', u: 'https://sede.agenciatributaria.gob.es/Sede/procedimientos/GH01.shtml' },
+    es_202: { t: 'AEAT: filing modelo 202', u: 'https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/modelo-202.html' },
+    es_200: { t: 'AEAT: corporate tax (modelo 200)', u: 'https://sede.agenciatributaria.gob.es/Sede/impuesto-sobre-sociedades/gestiones-sociedades.html' },
+    es_models: { t: 'AEAT: file a return by modelo', u: 'https://sede.agenciatributaria.gob.es/Sede/presentar-consultar-declaraciones-modelo.html' },
+    es_renta: { t: 'AEAT: Renta campaign', u: 'https://sede.agenciatributaria.gob.es/Sede/Renta.html' },
+    es_nrc: { t: 'AEAT: pay a return by bank charge (NRC)', u: 'https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/pago-impuestos-deudas-tasas-ayuda-tecnica/pago-autoliquidaciones.html' },
+    importass: { t: 'Import@ss (Seguridad Social)', u: 'https://portal.seg-social.gob.es/wps/portal/importass/importass' },
+    registradores: { t: 'Registradores de España: annual accounts', u: 'https://www.registradores.org/' },
+    f24: { t: 'Agenzia delle Entrate: F24 web', u: 'https://www.agenziaentrate.gov.it/portale/schede/pagamenti/f24/compilazione-invio-f24-via-web' },
+    bollo: { t: 'Agenzia delle Entrate: stamp duty on e-invoices (guide)', u: 'https://www.agenziaentrate.gov.it/portale/documents/d/guest/l-imposta_di_bollo_sulle_fatture_elettronichegiugno2026' },
+    precompilata: { t: 'Agenzia delle Entrate: precompiled return (730)', u: 'https://infoprecompilata.agenziaentrate.gov.it/portale/web/guest' },
+    redditi: { t: 'Agenzia delle Entrate: Redditi PF web', u: 'https://infoprecompilata.agenziaentrate.gov.it/portale/redditi-web' }
+  };
+  const F24 = 'Sign in to the Agenzia delle Entrate reserved area (SPID, CIE or CNS), open F24 web, fill in the form and have it debited from your bank account. Your bank\'s home banking also takes an F24, but not when you offset a tax credit.';
+  const AEAT = 'Sign in to the AEAT Sede electrónica (Cl@ve, certificate or DNIe) and fill in the form online.';
+  const AEAT_PAY = 'To pay, either choose direct debit (domiciliación) when you file, which closes about five days before the deadline, or first get an NRC from your bank or the AEAT payment gateway and enter it in the return.';
+  const HOW = {
+    be_vat: { act: 'pay', links: [L.intervat, L.be_vat_pay, L.myminfin], steps: [
+      'File the quarterly return in Intervat (yourself or through your accountant\'s mandate). Add the EC Sales List if you invoiced EU business clients under reverse charge.',
+      'Transfer the VAT due to the FPS Finance VAT account BE41 6792 0036 4210 (BIC GEBABEBB) with the structured communication based on your company number (MyMinfin shows it).',
+      'Money already on your VAT provision account is used first; only the rest has to be paid by the 25th.'] },
+    be_listing: { act: 'file', links: [L.intervat], steps: ['File the annual client listing in Intervat. No payment.'] },
+    be_va: { act: 'pay', links: [L.myminfin, L.be_va_pay], steps: [
+      'In MyMinfin, open your advance payments and pay online: the account and your structured communication are filled in.',
+      'Or transfer the amount to BE61 6792 0022 9117 (BIC GEBABEBB), Centre de Perception – Service des versements anticipés, with your own structured communication from MyMinfin.',
+      'Partners each pay with their own communication.'] },
+    be_va_co: { act: 'pay', links: [L.be_va_co, L.myminfin], steps: [
+      'Transfer the amount to BE61 6792 0022 9117 (BIC GEBABEBB), Centre de Perception – Service des versements anticipés.',
+      'Use the company\'s structured communication: MyMinfin shows it, and it is built from the company number.'] },
+    be_social: { act: 'pay', links: [], steps: [
+      'You pay your own social insurance fund (Xerius, Liantis, Partena, Acerta, UCM, Securex…), not the government.',
+      'Use the bank account and structured communication on the fund\'s quarterly notice, or pay from the fund\'s own portal or by direct debit if you set one up.',
+      'If your income changed a lot, ask the fund to base the provisional contributions on an estimate of this year.'] },
+    be_cc: { act: 'pay', links: [], steps: [
+      'Paid to the company\'s social insurance fund, not to the government: use the account and reference on the fund\'s notice.'] },
+    be_return: { act: 'file', links: [L.taxonweb, L.myminfin], steps: [
+      'Sign in to MyMinfin (itsme or eID) and open Tax-on-web.',
+      'Check the pre-filled figures, complete them and send. If you received a simplified proposal and it is right, there is nothing to send.',
+      'Nothing to pay now: the balance comes with the assessment.'] },
+    be_agm: { act: 'file', links: [], steps: [
+      'Nothing to file with the government on this date: the general meeting (you, as sole shareholder) approves the accounts and the minutes are kept with the company records.'] },
+    be_nbb: { act: 'file', links: [L.nbb], steps: [
+      'File the approved accounts with the National Bank\'s Filing application (sign in through CSAM), usually done by your accountant.',
+      'The filing fee is paid once the filing is accepted.'] },
+    es_303: { act: 'pay', links: [L.es_303, L.es_nrc], steps: [AEAT + ' Pre303 can import your books.', AEAT_PAY, 'If you invoiced EU business clients, file modelo 349 on the same dates.'] },
+    es_390: { act: 'file', links: [L.es_models], steps: ['File modelo 390 online in the AEAT Sede electrónica. No payment: it summarises the year\'s 303 returns.'] },
+    es_130: { act: 'pay', links: [L.es_130, L.es_nrc], steps: [AEAT, AEAT_PAY, 'File it even when nothing is due (a zero return).'] },
+    es_111: { act: 'pay', links: [L.es_111, L.es_nrc], steps: ['The company files modelo 111 online with its certificate. ' + AEAT_PAY] },
+    es_202: { act: 'pay', links: [L.es_202, L.es_nrc], steps: ['The company files modelo 202 online with its certificate. ' + AEAT_PAY, 'Not filed when nothing is due.'] },
+    es_200: { act: 'pay', links: [L.es_200, L.es_nrc], steps: ['The company prepares and files modelo 200 in Sociedades WEB with its certificate. ' + AEAT_PAY] },
+    es_renta: { act: 'pay', links: [L.es_renta, L.es_nrc], steps: [
+      'Open Renta WEB (Cl@ve, certificate or DNIe), check the draft, complete it and file.',
+      'Pay by direct debit (until 25 June) or with an NRC; you can split it 60 % now and 40 % in November. A refund needs nothing more.'] },
+    es_151: { act: 'file', links: [L.es_renta], steps: ['Modelo 151 is filed online in the AEAT Sede electrónica during the Renta campaign, with the same payment options as the usual return.'] },
+    es_reta: { act: 'auto', links: [L.importass], steps: [
+      'Nothing to do: the Seguridad Social charges it by direct debit to the account it has on file.',
+      'Import@ss shows the receipt before it is charged, and is where you change the bank account.'] },
+    es_accounts: { act: 'file', links: [L.registradores], steps: ['File the approved accounts with the Registro Mercantil of the company\'s address, online through the registrars\' electronic office, usually done by your gestor.'] },
+    it_forf: { act: 'pay', links: [L.f24], steps: [F24, 'Tax codes (section Erario): 1792 balance, 1790 first instalment, 1791 second instalment.'] },
+    it_irpef: { act: 'pay', links: [L.f24], steps: [F24, 'Tax codes: IRPEF 4001 balance, 4033 first and 4034 second instalment; regional surcharge 3801 and municipal surcharge 3844 (instalment 3843) in the Regions and IMU section.'] },
+    it_inps: { act: 'pay', links: [L.f24], steps: [F24, 'In the INPS section, use your INPS office code and the contribution code PXX (professionals in the Gestione Separata). It can go on the same F24 as the tax.'] },
+    it_vat: { act: 'pay', links: [L.f24], steps: [F24, 'Tax codes: 6031 Q1, 6032 Q2, 6033 Q3 (with the 1 % interest added), 6099 annual balance, 6035 December advance.'] },
+    it_vat_return: { act: 'file', links: [], steps: ['Filed online through the Agenzia delle Entrate\'s services (the precompiled VAT return is in the Fatture e Corrispettivi area) or by your commercialista. No payment with it.'] },
+    it_bollo: { act: 'pay', links: [L.bollo, L.f24], steps: [
+      'In the Fatture e Corrispettivi area, the Agenzia shows the amount due for the quarter; enter your IBAN there and it is debited.',
+      'Or pay with F24, tax codes 2521 Q1, 2522 Q2, 2523 Q3, 2524 Q4.'] },
+    it_ires: { act: 'pay', links: [L.f24], steps: ['Paid by the company with F24 (usually sent by the commercialista through Entratel). Tax codes: IRES 2003 balance, 2001 and 2002 instalments; IRAP 3800 balance, 3812 and 3813 instalments.'] },
+    it_dir: { act: 'pay', links: [L.f24], steps: ['Paid by the company with F24: the withholding on your pay with tax code 1001, and the Gestione Separata contributions in the INPS section with code CXX.'] },
+    it_redditi: { act: 'file', links: [L.redditi], steps: ['File Redditi PF online (Redditi web, with SPID, CIE or CNS) or through your commercialista. The tax is paid on the June/July and November dates, not with the return.'] },
+    it_redditi_sc: { act: 'file', links: [], steps: ['The company\'s returns (Redditi SC and IRAP) are filed online through Entratel, normally by the commercialista. No payment with them.'] },
+    it_730: { act: 'file', links: [L.precompilata], steps: ['Open the precompiled 730 in the Agenzia delle Entrate\'s reserved area (SPID, CIE or CNS), check it and send it. A balance or refund comes through your pay.'] },
+    it_bilancio: { act: 'file', links: [], steps: ['Nothing to pay: the shareholders\' meeting approves the accounts, which are then filed with the Business Register (Registro delle Imprese), usually by the commercialista or a notary.'] }
+  };
+  /** Which HOW entry a deadline uses, from its id and the calendar kind. */
+  function howKey(id, kind) {
+    const T = [
+      [/^be-vat-/, 'be_vat'], [/^be-listing/, 'be_listing'], [/^be-va\d-self/, 'be_va'], [/^be-va\d-dir/, 'be_va'], [/^be-va\d-srl/, 'be_va_co'],
+      [/^be-soc-/, 'be_social'], [/^be-cc/, 'be_cc'], [/^be-return/, 'be_return'], [/^be-agm/, 'be_agm'], [/^be-nbb/, 'be_nbb'],
+      [/^es-303/, 'es_303'], [/^es-390/, 'es_390'], [/^es-130/, 'es_130'], [/^es-111/, 'es_111'], [/^es-202/, 'es_202'], [/^es-200/, 'es_200'],
+      [/^es-renta/, 'es_renta'], [/^es-151/, 'es_151'], [/^es-reta/, 'es_reta'], [/^es-accounts/, 'es_accounts'],
+      [/^it-tax-/, kind === 'it-forf' ? 'it_forf' : 'it_irpef'], [/^it-inps-/, 'it_inps'], [/^it-vat-return/, 'it_vat_return'], [/^it-vat-/, 'it_vat'],
+      [/^it-bollo/, 'it_bollo'], [/^it-ires/, 'it_ires'], [/^it-f24-/, 'it_dir'], [/^it-redditi/, kind === 'it-srl' ? 'it_redditi_sc' : 'it_redditi'],
+      [/^it-730/, 'it_730'], [/^it-bilancio/, 'it_bilancio']
+    ];
+    const hit = T.find(([re]) => re.test(id));
+    return hit ? hit[1] : null;
+  }
+
   // ---------- kinds ----------
   const KINDS = {
     'be-self': { country: 'BE', label: 'Belgium: self-employed' },
@@ -109,7 +211,8 @@
     function add(id, rawDate, e, shift, ovId) {
       const ov = OVERRIDES[(ovId || id) + '-' + Y];
       const date = ov ? ov.date : shift === false ? rawDate : workday(C, rawDate);
-      out.push(Object.assign({ id: id + '-' + date, date, tag: 'tax', amount: null }, e, ov ? { moved: ov.why, sources: (e.sources || []).concat(ov.sources) } : {},
+      const hk = howKey(id, o.kind);
+      out.push(Object.assign({ id: id + '-' + date, date, tag: 'tax', amount: null, how: hk ? HOW[hk] : null }, e, ov ? { moved: ov.why, sources: (e.sources || []).concat(ov.sources) } : {},
         { amount: e.amount == null ? null : round2(e.amount), moved: ov ? ov.why : date !== rawDate ? 'Moved from ' + rawDate + ' to the next working day.' : null }));
     }
     const isaSplit = 0.5;   // ISA subjects and flat-rate taxpayers split the instalments 50/50
@@ -253,6 +356,36 @@
     })[kind] || [];
   }
 
+  // ---------- reminders ----------
+  /** Whole days from a to b (ISO dates). */
+  const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  /**
+   * Deadlines to remind of on o.today: due within the longest lead time (o.lead, days before), or at most
+   * o.late days overdue, and not marked done (o.done: { id: date }). Automatic debits only with o.auto.
+   * Returns [{ e, days }] (days < 0: overdue), soonest first.
+   */
+  function reminders(list, o) {
+    const max = Math.max(0, ...(o.lead || [])), late = o.late == null ? 7 : o.late, done = o.done || {};
+    return list.filter(e => e.date && !done[e.id] && (o.auto || !(e.how && e.how.act === 'auto')))
+      .map(e => ({ e, days: dayDiff(o.today, e.date) }))
+      .filter(x => x.days <= max && x.days >= -late)
+      .sort((a, b) => a.days - b.days || a.e.date.localeCompare(b.e.date));
+  }
+  /** Which reminder a deadline is at: the shortest lead time it is within ('7', '1'), '0' on the day, 'late' after it. */
+  function stage(days, lead) {
+    if (days < 0) return 'late';
+    if (days === 0) return '0';
+    const s = (lead || []).filter(l => l >= days && l > 0).sort((a, b) => a - b)[0];
+    return s == null ? null : String(s);
+  }
+  /** The reminders to send as notifications: one per deadline and stage, never twice (sent: { 'id@stage': date }). */
+  function toNotify(rems, lead, sent) {
+    return rems.map(r => Object.assign({ key: r.e.id + '@' + stage(r.days, lead) }, r))
+      .filter(r => !r.key.endsWith('@null') && !(sent || {})[r.key]);
+  }
+  /** A reminder's wording: 'today', 'tomorrow', 'in 3 days', '2 days late'. */
+  const when = days => days === 0 ? 'today' : days === 1 ? 'tomorrow' : days > 1 ? 'in ' + days + ' days' : -days === 1 ? '1 day late' : -days + ' days late';
+
   // ---------- iCalendar ----------
   const icsText = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   function fold(l) {   // lines of at most 75 octets
@@ -261,21 +394,28 @@
     out.push(cur); return out.join('\r\n');
   }
   const octets = ch => { const c = ch.codePointAt(0); return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; };
-  /** An .ics file with one all-day event per dated event and a reminder 3 days before. */
+  /** The steps and links of a HOW entry as plain text. */
+  const howText = h => h ? [(h.act === 'file' ? 'How to file:' : h.act === 'auto' ? 'How it is paid:' : 'How to pay:')].concat(h.steps.map(s => '- ' + s), h.links.map(l => l.t + ': ' + l.u)).join('\n') : '';
+  /** An alarm at 9:00 on the day, n days before an all-day event (which starts at midnight). */
+  const trigger = n => n > 0 ? '-PT' + (24 * n - 9) + 'H' : 'PT9H';
+  /** An .ics file with one all-day event per dated event and an alarm at 9:00 per lead time (o.lead, days before; default 3). */
   function ics(list, o) {
     const stamp = (o && o.stamp) || '20260101T000000Z', fmt = o && o.money ? o.money : n => n.toFixed(2) + ' EUR';
+    const lead = o && Array.isArray(o.lead) ? [...new Set(o.lead)].sort((a, b) => b - a) : [3];
     const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//accounting//tax calendar//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Tax calendar'];
     for (const e of list) {
       if (!e.date) continue;
       const d = e.date.replace(/-/g, ''), next = addDays(e.date, 1).replace(/-/g, '');
       const amount = e.amount != null && Math.abs(e.amount) >= 0.5 ? (e.amount < 0 ? 'Refund about ' + fmt(-e.amount) : 'About ' + fmt(e.amount)) : '';
       L.push('BEGIN:VEVENT', 'UID:' + e.id + '@accounting', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + next,
-        'SUMMARY:' + icsText(e.title + (amount ? ' (' + amount + ')' : '')), 'DESCRIPTION:' + icsText([amount, e.what, e.moved].filter(Boolean).join('\n')),
-        'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.title), 'TRIGGER:-P3D', 'END:VALARM', 'END:VEVENT');
+        'SUMMARY:' + icsText(e.title + (amount ? ' (' + amount + ')' : '')), 'DESCRIPTION:' + icsText([amount, e.what, e.moved, howText(e.how)].filter(Boolean).join('\n')),
+        ...(e.how && e.how.links.length ? ['URL:' + e.how.links[0].u] : []), 'TRANSP:TRANSPARENT');
+      for (const n of lead) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.title), 'TRIGGER:' + trigger(n), 'END:VALARM');
+      L.push('END:VEVENT');
     }
     L.push('END:VCALENDAR');
     return L.map(fold).join('\r\n') + '\r\n';
   }
 
-  return { KINDS, PRESET_KIND, OVERRIDES, SOURCES: S, kindOf, events, notes, ics, workday, holidays, easter };
+  return { KINDS, PRESET_KIND, OVERRIDES, SOURCES: S, HOW, howText, kindOf, events, notes, ics, reminders, stage, toNotify, when, dayDiff, workday, holidays, easter };
 });

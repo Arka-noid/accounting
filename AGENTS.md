@@ -14,7 +14,10 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 | `js/account.js` | Accounts: a 4–8 digit code opens its own data. One PBKDF2-SHA256 run on the code gives the account id (`accounting-acct-<id>` in localStorage) and an AES-GCM key that encrypts the whole state. No server: accounts live in one browser. `gate()` hands the opened account to `app.js` as `window.ACCOUNT`, which deletes it. |
 | `js/engine.js` | Pure calculation: the formula language (`compile`), `aggregate()` (year totals, categories, months, VAT quarters, projection), `estimate()` (books from your own yearly figures), `applyProfile()` (your inputs over a scenario) and `run()` (evaluates a scenario). No DOM. |
 | `js/presets.js` | Ready-made scenarios as line items, `SOURCES` (citations), who fills in each value (`INPUTS`, `CHOICES`) and the wizard's questions per section (`SECTION_ASK`). |
-| `js/calendar.js` | Tax calendar: due-date rules per country and status (`KINDS`), working-day shifts, per-year `OVERRIDES` when a government moves a deadline, amounts from a scenario, `.ics` export. Pure. |
+| `js/calendar.js` | Tax calendar: due-date rules per country and status (`KINDS`), working-day shifts, per-year `OVERRIDES` when a government moves a deadline, amounts from a scenario, how to pay or file each deadline (`HOW`: official links, government sites only, and steps; steps alone where there is no online payment), `.ics` export. Pure. |
+| `js/reminders.js` | Reminders of deadlines: the bell in the header (count, pop-up to open a deadline or mark it paid or filed) and browser notifications, sent by an open tab only (no server), once per deadline and stage (`S.calNotified`), without amounts. Uses `Calendar.reminders`, `stage`, `toNotify` (pure, tested) on the active scenario's deadlines. Settings in `S.settings.reminders` (`Store.reminderSettings`); deadlines marked done in `S.calDone`. |
+| `sw.js` | Service worker, registered only when notifications are turned on: it brings the app forward when a notification is clicked (needed on Android). No caching, no push. |
+| `js/vendor/fullcalendar.min.js` | FullCalendar 6 standard bundle (MIT, `fullcalendar.LICENSE.md`), vendored as a plain script: the Calendar page's month and year grid. Not edited; to update it, replace the file with `index.global.min.js` from the `fullcalendar` npm package. |
 | `js/optimize.js` | The optimiser: `maximize()` (coordinate search over a scenario's levers and the mixed-use expenses), `minIncome()` (bisection on income), `marginal()`, `curve()`, `best()`, and `worth()` (cash plus weighted savings). Pure. |
 | `js/store.js` | State shape, demo data, migration from the v1 state, `repair()` on load. Pure. |
 | `js/ui.js` | Shared helpers: escaping, number formats, the dialog form, downloads, CSV. |
@@ -50,7 +53,8 @@ A static, client-side personal accounting app: income, expenses, VAT, and **scen
 
 ## Rules
 
-- **No build step, no dependencies.** Plain ES2020+ JavaScript loaded with `<script>` tags. Do not add a bundler, framework or npm packages unless asked.
+- **No build step, no dependencies.** Plain ES2020+ JavaScript loaded with `<script>` tags. Do not add a bundler, framework or npm packages unless asked. The one vendored library (FullCalendar, in `js/vendor/`) is a file served with the site, not a CDN link.
+- **Every dated deadline says how to pay or file it** (`HOW` in `js/calendar.js`, tested). Links go to government sites only; when a payment goes to a private body (a Belgian social insurance fund) or there is nothing online, leave steps instead.
 - **Engine, presets, store and calendar stay pure** and run in Node (`module.exports`) and in the browser (globals `Engine`, `Presets`, `Store`, `Calendar`).
 - **Money is in euros.** An entry in another currency keeps `currency`, `amountCur` and `fx` (euros per unit), and `amount` is always the euro figure; hourly invoices keep `hours` and `hourlyRate`. `Store.finishEntry` derives `amount`. Income carries `vatRule` (`Engine.VAT_RULES`).
 - **Deadlines change every year.** When a government moves one, add it to `OVERRIDES` in `js/calendar.js` with its source, and pin it in `tests/calendar.test.js`.
