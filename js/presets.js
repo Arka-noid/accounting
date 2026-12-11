@@ -99,7 +99,7 @@
     V('communal', 'Municipal surcharge', 7, '%'), V('other_income', 'Other taxable income this year (salary, pension)', 0),
     ...beHousehold()
   ];
-  const beHousehold = () => sect('Household', [
+  const beHousehold = () => sect(HH, [
     V('children', 'Children in your household', 0, ''), V('child_amt_1', 'Extra tax-free amount, 1 child', 1980), V('child_amt_2', 'Extra tax-free amount, 2 children', 5110),
     V('child_amt_3', 'Extra tax-free amount, 3 children', 11440), V('child_amt_more', 'Extra tax-free amount per child beyond 3', 7070)
   ]);
@@ -211,7 +211,7 @@
   // ---------- Benefits in kind: optional blocks, every value is 0 until you fill it in ----------
   const sect = (name, list) => list.map(v => Object.assign(v, { section: name }));
   const cost = (key, label, expr, extra) => sub(key, label, 'expenses', fx(expr), Object.assign({ hideZero: true, worth: 'perk' }, extra));
-  const BEN = 'Company car and benefits';
+  const BEN = 'Benefits in kind', PEN = 'Pension and savings', OTH = 'Other income', EQ = 'Equity pay', FXS = 'Salary in a foreign currency', HH = 'Household', ABROAD = 'Living or working abroad';
   const NOT_IN_CASH = 'Not paid to you in cash: the employer pays it, and what you keep is lower only by the tax it adds.';
   /** Private expenses the employer or your company pays for you (part of your phone, home, car...): taxed as a benefit in kind. */
   const privValues = () => [
@@ -235,9 +235,10 @@
     ...beCarValues(), V('car_own', 'Company car: what you pay yourself per year', 0),
     V('mv_days', 'Meal vouchers: days worked with a voucher', 0, ''), V('mv_face', 'Meal vouchers: face value', 10), V('mv_employee', 'Meal vouchers: your share per voucher', 1.09),
     V('ho_month', 'Home-office allowance paid per month', 0), V('ho_cap', 'Home-office allowance: tax-free ceiling per year (2026)', 1938.44),
-    V('gi_premium', 'Group insurance: premium paid by the employer per year', 0), V('gi_tax_pct', 'Group insurance: premium tax', 4.4, '%'), V('gi_contrib_pct', 'Group insurance: employer special contribution', 8.86, '%'),
     ...privValues()
-  ]);
+  ]).concat(sect(PEN, [
+    V('gi_premium', 'Group insurance (supplementary pension): premium paid by the employer per year', 0), V('gi_tax_pct', 'Group insurance: premium tax', 4.4, '%'), V('gi_contrib_pct', 'Group insurance: employer special contribution', 8.86, '%')
+  ]));
   const beBenefitCompanyLines = () => [
     cost('mv_employer', 'Meal vouchers, paid by the employer', 'mv_days * max(mv_face - mv_employee, 0)', { sources: ['be_mealv'], note: 'Tax-free and free of social contributions up to 8.91 € for the employer and at least 1.09 € for you per voucher (2026). ' + NOT_IN_CASH }),
     cost('car_employer', 'Company car, paid by the employer (net of what you pay)', 'max(car_cost - car_own, 0)', { note: NOT_IN_CASH }),
@@ -258,9 +259,10 @@
   ];
   const beSrlValues = () => sect(BEN, [
     ...beCarValues(), V('car_deduct_pct', 'Company car: part of the costs the company can deduct', 100, '%'),
-    V('ipt_premium', 'Individual pension commitment (IPT): yearly contribution of the company', 0), V('ipt_tax_pct', 'IPT: premium tax', 4.4, '%'), V('ipt_cap', 'IPT: maximum contribution allowed (80 % rule, from your insurer; 0 = do not check)', 0),
     ...privValues()
-  ]);
+  ]).concat(sect(PEN, [
+    V('ipt_premium', 'Individual pension commitment (IPT): yearly contribution of the company', 0), V('ipt_tax_pct', 'IPT: premium tax', 4.4, '%'), V('ipt_cap', 'IPT: maximum contribution allowed (80 % rule, from your insurer; 0 = do not check)', 0)
+  ]));
   const beSrlCompanyLines = () => [
     cost('car_company', 'Company car: costs (lease, fuel, insurance)', 'car_cost', { sources: ['be_car'] }),
     beCarSolidarity(),
@@ -319,24 +321,30 @@
   ];
 
   // ---------- Other income, savings, equity pay and cross-border (optional blocks, 0 until filled in) ----------
-  const OTH = 'Other income, savings and equity';
   const ES_SAVINGS = [[6000, 19], [50000, 21], [200000, 23], [300000, 27], [null, 30]];
   /** Values shared by every country: other income received, pension saving, replacement income, tax paid abroad, months in the country. */
-  const extraValues = (cc, o) => sect(OTH, [
-    V('rent_received', 'Rental income received per year (after the costs you pay)', 0), V('div_received', 'Dividends and interest received per year', 0), V('gain_realised', 'Capital gains realised per year (shares, funds, crypto)', 0),
-    V('benefit_monthly', 'Sickness, unemployment or other replacement income per month', 0), V('benefit_months', 'Months you receive it', 0, ''),
-    V('pension_personal', 'Your own pension saving per year (' + { BE: 'pension savings', ES: 'pension plan', IT: 'supplementary pension fund' }[cc] + ')', 0),
-    V('foreign_tax_paid', 'Income tax already paid abroad on income in your entries', 0), V('months_here', 'Months you live in the country this year', 12, ''),
-    ...(cc === 'BE' ? [V('rent_taxable', 'Rental income: taxable amount (indexed cadastral income × 1.4 if let to a tenant)', 0), V('div_tax_pct', 'Dividends and interest: withholding tax', 30, '%'),
-      V('gain_exempt', 'Capital gains: yearly exemption', 10000), V('gain_tax_pct', 'Capital gains: tax rate', 10, '%'),
-      V('ps_rate1', 'Pension savings: tax reduction on the first band', 30, '%'), V('ps_cap1', 'Pension savings: first band', 1050), V('ps_rate2', 'Pension savings: tax reduction on the second band', 25, '%'), V('ps_cap2', 'Pension savings: ceiling', 1350)] : []),
-    ...(cc === 'ES' ? [V('rent_reduction_pct', 'Rental income: reduction for a home let as a main residence', 60, '%'), V('pp_cap', 'Pension plan: yearly deduction limit', 1500),
-      yesno('joint_filing', 'Joint tax return (married)'), V('joint_reduction', 'Joint return: reduction of the taxable base', 3400)] : []),
-    ...(cc === 'IT' ? [yesno('cedolare', 'Rental income: flat tax (cedolare secca) instead of IRPEF', 1), V('cedolare_pct', 'Flat tax on rental income', 21, '%'), V('div_tax_pct', 'Dividends and interest: tax', 26, '%'),
-      V('gain_tax_pct', 'Capital gains: tax rate (higher for crypto)', 26, '%'), V('pp_cap', 'Supplementary pension: yearly deduction limit', 5300), V('family_credit', 'Tax credit for spouse and children (from your payslip or the Agenzia delle Entrate table)', 0)] : []),
-    ...(o && o.equity ? [V('rsu_vest', 'Shares or options of a foreign employer: value at vesting', 0), V('rsu_social_pct', 'Equity pay: social contributions on it', 0, '%')] : []),
-    ...(o && o.fx ? [V('contract_foreign', 'Contract salary in a foreign currency (replaces the gross salary above when above 0)', 0, ''), V('contract_fx', 'Exchange rate: euros per unit of that currency', 0.86, '')] : [])
-  ]);
+  const extraValues = (cc, o) => [
+    ...sect(OTH, [
+      V('rent_received', 'Rental income received per year (after the costs you pay)', 0), V('div_received', 'Dividends and interest received per year', 0), V('gain_realised', 'Capital gains realised per year (shares, funds, crypto)', 0),
+      V('benefit_monthly', 'Sickness, unemployment or other replacement income per month', 0), V('benefit_months', 'Months you receive it', 0, ''),
+      ...(cc === 'BE' ? [V('rent_taxable', 'Rental income: taxable amount (indexed cadastral income × 1.4 if let to a tenant)', 0), V('div_tax_pct', 'Dividends and interest: withholding tax', 30, '%'),
+        V('gain_exempt', 'Capital gains: yearly exemption', 10000), V('gain_tax_pct', 'Capital gains: tax rate', 10, '%')] : []),
+      ...(cc === 'ES' ? [V('rent_reduction_pct', 'Rental income: reduction for a home let as a main residence', 60, '%')] : []),
+      ...(cc === 'IT' ? [yesno('cedolare', 'Rental income: flat tax (cedolare secca) instead of IRPEF', 1), V('cedolare_pct', 'Flat tax on rental income', 21, '%'), V('div_tax_pct', 'Dividends and interest: tax', 26, '%'),
+        V('gain_tax_pct', 'Capital gains: tax rate (higher for crypto)', 26, '%')] : [])
+    ]),
+    ...sect(PEN, [
+      V('pension_personal', 'Your own pension saving per year (' + { BE: 'pension savings', ES: 'pension plan', IT: 'supplementary pension fund' }[cc] + ')', 0),
+      ...(cc === 'BE' ? [V('ps_rate1', 'Pension savings: tax reduction on the first band', 30, '%'), V('ps_cap1', 'Pension savings: first band', 1050), V('ps_rate2', 'Pension savings: tax reduction on the second band', 25, '%'), V('ps_cap2', 'Pension savings: ceiling', 1350)] : []),
+      ...(cc === 'ES' ? [V('pp_cap', 'Pension plan: yearly deduction limit', 1500)] : []),
+      ...(cc === 'IT' ? [V('pp_cap', 'Supplementary pension: yearly deduction limit', 5300)] : [])
+    ]),
+    ...(cc === 'ES' ? sect(HH, [yesno('joint_filing', 'Joint tax return (married)'), V('joint_reduction', 'Joint return: reduction of the taxable base', 3400)]) : []),
+    ...(cc === 'IT' ? sect(HH, [V('family_credit', 'Tax credit for spouse and children (from your payslip or the Agenzia delle Entrate table)', 0)]) : []),
+    ...sect(ABROAD, [V('foreign_tax_paid', 'Income tax already paid abroad on income in your entries', 0), V('months_here', 'Months you live in the country this year', 12, '')]),
+    ...(o && o.equity ? sect(EQ, [V('rsu_vest', 'Shares or options of a foreign employer: value at vesting', 0), V('rsu_social_pct', 'Equity pay: social contributions on it', 0, '%')]) : []),
+    ...(o && o.fx ? sect(FXS, [V('contract_foreign', 'Contract salary in a foreign currency (replaces the gross salary above when above 0)', 0, ''), V('contract_fx', 'Exchange rate: euros per unit of that currency', 0.86, '')]) : [])
+  ];
   const extraLines = (cc, o) => {
     const tax = o.taxExpr, L = [];
     L.push(

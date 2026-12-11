@@ -283,7 +283,15 @@ textarea.auto.mono { line-height: 1.6; }
 .values-table th:nth-child(4), .values-table td:nth-child(4) { width: 220px; }
 .values-table td.row-end { width: 56px; text-align: right; }
 .values-table input.num { text-align: right; }
-.values-table tr.section th { text-align: left; font-size: 13px; letter-spacing: .02em; color: var(--muted); padding: 14px 8px 4px; border-bottom: 1px solid var(--line); }
+/* collapsible groups of values (benefits, pension, other income, ...) */
+details.vgroup { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 8px; background: var(--card, transparent); }
+details.vgroup > summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; font-weight: 700; list-style: none; }
+details.vgroup > summary::-webkit-details-marker { display: none; }
+details.vgroup > summary::before { content: '▸'; display: inline-block; width: 1em; margin-right: 6px; color: var(--muted); transition: transform .15s; }
+details.vgroup[open] > summary::before { transform: rotate(90deg); }
+details.vgroup > summary > span:first-child { flex: 1; }
+details.vgroup .vcount { font-size: 13px; font-weight: 400; color: var(--muted); }
+details.vgroup > .table-wrap { padding: 0 6px 6px; margin-bottom: 0; border: 0; }
 .values-table + * , .table-wrap:has(.values-table) { margin-bottom: 12px; }
 @media (max-width: 720px) {
   .table-wrap:has(.values-table) { border: 0; }
@@ -294,8 +302,7 @@ textarea.auto.mono { line-height: 1.6; }
   .values-table td:first-child, .values-table td:nth-child(4) { grid-column: 1 / -1; }
   .values-table td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
   .values-table td.row-end { text-align: left; }
-  .values-table tr.section { display: block; border: 0; padding: 4px 0 0; margin: 8px 0 4px; }
-  .values-table tr.section th { display: block; padding: 0 0 4px; }
+  details.vgroup > .table-wrap { padding: 0 8px 4px; }
 }
 .li-body .field.span2 { grid-column: span 2; }
 @media (max-width: 720px) { .li-body .field.span2 { grid-column: 1 / -1; } }

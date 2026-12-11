@@ -95,6 +95,29 @@
 
   const openMore = new Set();
 
+  const openGroups = new Map();
+  /** The values table: values without a section first, then one collapsible group per section. A group is open when something in it differs from the ready-made default, unless you opened or closed it. */
+  function valuesHtml(scn) {
+    const vals = scn.values || [];
+    if (!vals.length) return '';
+    const orig = scn.preset && Presets.preset(scn.preset);
+    const changedValue = v => { const d = orig && orig.values.find(x => x.key === v.key); return (+v.value || 0) !== (d ? +d.value || 0 : 0); };
+    const rowOf = (v, j) => `<tr>
+            <td data-label="Value">${label(`values.${j}.label`, v.label, 'Label')}</td>
+            <td data-label="Amount">${v.unit === 'yesno' ? `<input type="checkbox" ${Array.isArray(v.requires) ? `data-regime="${j}"` : `data-yesno="values.${j}.value"`}${+v.value ? ' checked' : ''} aria-label="${esc(v.label)}">` : `<input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}">`}</td>
+            <td data-label="Unit"><select data-path="values.${j}.unit" data-structural aria-label="Unit">${UNITS.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v.unit == null ? '€' : v.unit) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+            <td data-label="Name in formulas"><input type="text" class="mono" data-key="values.${j}" value="${esc(v.key)}" spellcheck="false" aria-label="Name in formulas"></td>
+            <td class="row-end"><button type="button" class="icon" data-val-del="${j}" aria-label="Remove ${esc(v.label)}">✕</button></td></tr>`;
+    const head = '<thead><tr><th>Value</th><th class="num">Amount</th><th>Unit</th><th>Name in formulas</th><th><span class="sr">Remove</span></th></tr></thead>';
+    const plain = [], groups = new Map();
+    vals.forEach((v, j) => { if (v.section) { if (!groups.has(v.section)) groups.set(v.section, []); groups.get(v.section).push(j); } else plain.push(j); });
+    const table = (idx, withHead) => `<div class="table-wrap"><table class="values-table">${withHead ? head : ''}<tbody>${idx.map(j => rowOf(vals[j], j)).join('')}</tbody></table></div>`;
+    return (plain.length ? table(plain, true) : '') + [...groups].map(([name, idx]) => {
+      const key = scn.id + ':' + name, n = idx.filter(j => changedValue(vals[j])).length;
+      const open = openGroups.has(key) ? openGroups.get(key) : n > 0;
+      return `<details class="vgroup"${open ? ' open' : ''} data-vgroup="${esc(key)}"><summary><span>${esc(name)}</span><span class="vcount">${n ? n + ' filled in' : idx.length + ' values'}</span></summary>${table(idx, false)}</details>`;
+    }).join('');
+  }
   function render(root) {
     const S = App.S, scn = App.scenario(), r = App.result(scn);
     const names = [...(scn.values || []).map(v => [v.key, v.label]), ...scn.lines.filter(l => l.key).map(l => [l.key, l.label]),
@@ -121,14 +144,7 @@
 
       <section class="card"><h2>Your values</h2>
         <p class="muted">Numbers you may want to change: rates, salaries, thresholds. Lines use them by their name.</p>
-        ${(scn.values || []).length ? `<div class="table-wrap"><table class="values-table">
-          <thead><tr><th>Value</th><th class="num">Amount</th><th>Unit</th><th>Name in formulas</th><th><span class="sr">Remove</span></th></tr></thead>
-          <tbody>${scn.values.map((v, j) => `${v.section && v.section !== (scn.values[j - 1] || {}).section ? `<tr class="section"><th colspan="5" scope="colgroup">${esc(v.section)}</th></tr>` : ''}<tr>
-            <td data-label="Value">${label(`values.${j}.label`, v.label, 'Label')}</td>
-            <td data-label="Amount">${v.unit === 'yesno' ? `<input type="checkbox" ${Array.isArray(v.requires) ? `data-regime="${j}"` : `data-yesno="values.${j}.value"`}${+v.value ? ' checked' : ''} aria-label="${esc(v.label)}">` : `<input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}">`}</td>
-            <td data-label="Unit"><select data-path="values.${j}.unit" data-structural aria-label="Unit">${UNITS.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v.unit == null ? '€' : v.unit) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
-            <td data-label="Name in formulas"><input type="text" class="mono" data-key="values.${j}" value="${esc(v.key)}" spellcheck="false" aria-label="Name in formulas"></td>
-            <td class="row-end"><button type="button" class="icon" data-val-del="${j}" aria-label="Remove ${esc(v.label)}">✕</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${valuesHtml(scn)}
         <button type="button" data-act="add-value">Add value</button>
       </section>
 
@@ -228,7 +244,7 @@
         changed(true);
       }
     });
-    root.addEventListener('toggle', e => { const d = e.target.closest && e.target.closest('[data-more]'); if (d) { const i = +d.dataset.more; d.open ? openMore.add(i) : openMore.delete(i); autosizeAll(d); } }, true);
+    root.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('[data-vgroup]'); if (g) openGroups.set(g.dataset.vgroup, g.open); const d = e.target.closest && e.target.closest('[data-more]'); if (d) { const i = +d.dataset.more; d.open ? openMore.add(i) : openMore.delete(i); autosizeAll(d); } }, true);
     root.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;

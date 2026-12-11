@@ -343,7 +343,7 @@ const BENEFIT_ON = { car_catalog: 40000, car_cost: 7200, car_solidarity_month: 4
   meal_days: 200, health_premium: 800, car_price: 30000, buoni_days: 200, fringe_amount: 600, car_km_cost: 0.45, car_deduct_pct: 50 };
 const withBenefits = id => {
   const s = JSON.parse(JSON.stringify(P[id])), vals = {};
-  for (const v of s.values) if (v.section === 'Company car and benefits' && v.key in BENEFIT_ON) vals[v.key] = BENEFIT_ON[v.key];
+  for (const v of s.values) if (v.key in BENEFIT_ON) vals[v.key] = BENEFIT_ON[v.key];
   return [vals, Object.keys(vals).length];
 };
 
