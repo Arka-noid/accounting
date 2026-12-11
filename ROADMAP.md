@@ -6,7 +6,7 @@ Backlog of scenarios and features. Tick an item when it lands, and keep tests an
 - [x] Belgium, plain employee (`be-employee`), with the expat regime as an option
 - [x] Belgium, self-employed side activity (`be-self-side`)
 - [x] Belgium, starter: reduced minimum base as a regime on `be-self`
-- [ ] Belgium, SRL extras: IPT (individual pension commitment), company car. Not done: needs the exact rules and sources first. The reduced-rate minimum director pay and the 18 % / 30 % dividend withholding are already in `be-srl`.
+- [x] Belgium, SRL extras: IPT (individual pension commitment) and company car in `be-srl`. The reduced-rate minimum director pay and the 18 % / 30 % dividend withholding were already there.
 - [x] Belgium, expat regime on more than the EOR scenario (`be-employee`)
 - [x] Spain, tarifa plana as a documented regime; the income-based RETA brackets were already in `es-autonomo`
 - [x] Italy, impatriati regime on `it-srl` (it was already on `it-ordinario` and `eor-it`)
@@ -20,7 +20,7 @@ Backlog of scenarios and features. Tick an item when it lands, and keep tests an
 - [ ] Pension and savings deductions (BE pension savings, ES plan de pensiones, IT previdenza complementare)
 - [ ] Other income: rental, dividends and interest, crypto and capital gains, platform income
 - [ ] Irregular income and time off; sickness or unemployment benefit
-- [ ] Benefits in kind: meal vouchers, company car, group insurance, home-office allowance
+- [x] Benefits in kind: company car, meal vouchers, group insurance, home-office allowance (BE employee and EOR; ES and IT: meal tickets, health insurance or fringe benefits, company car; SRL and SL directors: car). Not done: Belgian eco-vouchers, Spanish flexible-pay plans, Italian welfare plans beyond the 1 000 / 2 000 € limit.
 
 ## C. Other countries
 Netherlands (ZZP, BV, 30 % ruling), Germany, France, Portugal, Ireland, Luxembourg, Switzerland, UK, Estonia, UAE, US.

@@ -122,7 +122,7 @@
         <p class="muted">Numbers you may want to change: rates, salaries, thresholds. Lines use them by their name.</p>
         ${(scn.values || []).length ? `<div class="table-wrap"><table class="values-table">
           <thead><tr><th>Value</th><th class="num">Amount</th><th>Unit</th><th>Name in formulas</th><th><span class="sr">Remove</span></th></tr></thead>
-          <tbody>${scn.values.map((v, j) => `<tr>
+          <tbody>${scn.values.map((v, j) => `${v.section && v.section !== (scn.values[j - 1] || {}).section ? `<tr class="section"><th colspan="5" scope="colgroup">${esc(v.section)}</th></tr>` : ''}<tr>
             <td data-label="Value">${label(`values.${j}.label`, v.label, 'Label')}</td>
             <td data-label="Amount">${v.unit === 'yesno' ? `<input type="checkbox" ${Array.isArray(v.requires) ? `data-regime="${j}"` : `data-yesno="values.${j}.value"`}${+v.value ? ' checked' : ''} aria-label="${esc(v.label)}">` : `<input type="text" inputmode="decimal" class="num" data-path="values.${j}.value" data-num value="${esc(v.value)}" aria-label="${esc(v.label)}">`}</td>
             <td data-label="Unit"><select data-path="values.${j}.unit" data-structural aria-label="Unit">${UNITS.map(([o, l]) => `<option value="${esc(o)}"${String(o) === String(v.unit == null ? '€' : v.unit) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></td>

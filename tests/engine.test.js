@@ -324,3 +324,67 @@ test('Italy, company SRL: the regime for people moving to Italy exempts part of 
 test('Spain, tarifa plana is an optional regime', () => {
   assert.ok(run('es-autonomo', { tarifa_plana: 1 }).net > run('es-autonomo').net);
 });
+
+// ---------- Benefits in kind (company car, vouchers, group insurance, IPT) ----------
+const BENEFIT_ON = { car_catalog: 40000, car_cost: 7200, car_solidarity_month: 42.34, car_own: 600, mv_days: 200, ho_month: 100, gi_premium: 3000, ipt_premium: 5000,
+  meal_days: 200, health_premium: 800, car_price: 30000, buoni_days: 200, fringe_amount: 600, car_km_cost: 0.45, car_deduct_pct: 50 };
+const withBenefits = id => {
+  const s = JSON.parse(JSON.stringify(P[id])), vals = {};
+  for (const v of s.values) if (v.section === 'Company car and benefits' && v.key in BENEFIT_ON) vals[v.key] = BENEFIT_ON[v.key];
+  return [vals, Object.keys(vals).length];
+};
+
+test('benefit blocks: off by default, and with everything on the buckets still add up', () => {
+  const ids = ['be-employee', 'eor-be', 'be-srl', 'eor-es', 'es-sl', 'eor-it', 'it-srl'];
+  for (const id of ids) {
+    const [vals, n] = withBenefits(id);
+    assert.ok(n >= 4, id + ' has a benefits block');
+    const base = run(id), on = run(id, vals), b = on.buckets;
+    assert.deepStrictEqual(on.errors, [], id);
+    assert.ok(on.converged, id);
+    near(on.net + b.expenses + b.social + b.tax + b.fees + b.retained, on.income, 0.01);
+    assert.ok(on.net < base.net, id + ': benefits paid by the employer or company lower the cash you keep');
+    assert.strictEqual(line(base, 'extra_taxable') ? line(base, 'extra_taxable').value : 0, 0, id);
+  }
+});
+
+test('Belgium, company car: benefit in kind is catalogue × 6/7 × CO2 %, never below the minimum', () => {
+  const r = run('be-employee', { car_catalog: 80000, car_co2_pct: 4 });
+  near(line(r, 'car_atn').value, 80000 * 6 / 7 * 0.04, 0.01);                    // 2 742.86 €
+  assert.strictEqual(line(run('be-employee', { car_catalog: 30000 }), 'car_atn').value, 1690);   // 30 000 × 6/7 × 4 % is below the minimum
+  const base = run('be-employee'), x = run('be-employee', { car_catalog: 30000 });
+  near(line(x, 'taxable').value - line(base, 'taxable').value, 1690, 0.01);
+  assert.ok(x.net < base.net);
+  near(line(x, 'gross').value, line(base, 'gross').value, 0.01);                // the car costs the employer nothing here: only tax is added
+});
+
+test('Belgium, meal vouchers come out of the employer budget; the employee share out of your net', () => {
+  const r = run('be-employee', { mv_days: 200 });
+  near(line(r, 'mv_employer').value, 200 * 8.91, 0.01);
+  near(line(r, 'mv_paid').value, 200 * 1.09, 0.01);
+  near(line(r, 'gross').value, (105600 - 200 * 8.91) / 1.27, 0.01);
+});
+
+test('Belgium, SRL: the non-deductible share of the car is added back to the taxable profit; IPT is set aside', () => {
+  const r = run('be-srl', { car_cost: 6000, car_deduct_pct: 50, ipt_premium: 5000 });
+  near(line(r, 'taxable_profit').value - line(r, 'company_profit').value, 3000, 0.01);
+  near(line(r, 'ipt_saved').value, 5000 * 0.956, 0.01);
+  near(line(r, 'ipt_tax').value, 220, 0.01);
+  assert.strictEqual(line(run('be-srl', { ipt_premium: 5000, ipt_cap: 4000 }), 'ipt_ok').value, 0);
+  assert.strictEqual(line(run('be-srl', { ipt_premium: 3000, ipt_cap: 4000 }), 'ipt_ok').value, 1);
+  near(run('be-srl').net, 59376.22);                                              // off by default: unchanged
+});
+
+test('Spain, benefits: meal tickets above 11 €, health insurance above 500 € and the 20 % car value are taxable', () => {
+  const r = run('eor-es', { meal_days: 200, meal_face: 12, health_premium: 800, car_price: 30000 });
+  near(line(r, 'extra_taxable').value, 200 * 1 + 300 + 6000, 0.01);
+  const sl = run('es-sl', { meal_days: 200, meal_face: 11 });
+  assert.strictEqual(line(sl, 'extra_taxable').value, 0);
+});
+
+test('Italy, benefits: vouchers above 10 €, fringe benefits above 1 000 € (2 000 € with children) and the car share are taxable', () => {
+  const r = run('eor-it', { buoni_days: 200, buoni_face: 12, fringe_amount: 1200 });
+  near(line(r, 'extra_taxable').value, 400 + 1200, 0.01);
+  near(line(run('eor-it', { fringe_amount: 1200, fringe_children: 1 }), 'extra_taxable').value, 0, 0.01);
+  near(line(run('eor-it', { car_km_cost: 0.5, car_pct: 20 }), 'car_benefit').value, 0.5 * 15000 * 0.2, 0.01);   // plug-in hybrid
+});

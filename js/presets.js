@@ -20,6 +20,15 @@
     be_inasti: { t: 'FPS Social Security / INASTI: 2026 contribution table', u: 'https://socialsecurity.belgium.be/sites/default/files/content/docs/fr/elaboration-politique-sociale/independants/note_de_cotisations_2026_tableau_fr.pdf', k: 'official' },
     be_prog: { t: 'Chamber: Programme Law of 30 May 2026 (Doc. 56 1378)', u: 'https://www.lachambre.be/FLWB/Pdf/56/1378/56K1378027.pdf', k: 'official' },
     be_corp: { t: 'belgium.be: corporate tax', u: 'https://www.belgium.be/fr/economie/entreprise/fiscalite_et_comptabilite/impots_des_societes', k: 'official' },
+    be_car: { t: 'BDO: benefits in kind 2026 (company car formula, minimum, CO2 percentages)', u: 'https://www.bdo.be/en-gb/insights/fiches/2026/benefits-in-kind', k: 'secondary' },
+    be_car_sol: { t: 'Securex: company car, the 2026 CO2 solidarity contribution', u: 'https://www.securex.be/en/lex4you/employer/news/company-car-the-solidarity-contribution-for-2026-is-now-known', k: 'secondary' },
+    be_mealv: { t: 'FPS Employment: meal vouchers (employer part up to 8.91 € from 2026, worker part 1.09 €)', u: 'https://emploi.belgique.be/fr/themes/remuneration/titres-repas', k: 'official' },
+    be_telework: { t: 'Securex: office allowance raised to 164.21 € from 1 September 2026', u: 'https://www.securex.be/fr/lex4you/employeur/actualites/l-indemnite-de-teletravail-portee-a-164,21-euros-a-partir-du-1er-septembre-2026', k: 'secondary' },
+    be_ipt: { t: 'Law of 15 May 2014 on individual pension commitments (FSMA)', u: 'https://www.fsma.be/sites/default/files/media/files/2024-02/2014-05-15_Wet_Loi.pdf', k: 'official' },
+    es_kind: { t: 'Infoautónomos: how benefits in kind are taxed (meal tickets, health insurance, company car)', u: 'https://www.infoautonomos.com/blog/como-tributan-retribuciones-especie', k: 'secondary' },
+    it_buoni: { t: 'Informazione Fiscale: meal vouchers 2026, 10 € exemption for electronic vouchers', u: 'https://www.informazionefiscale.it/Buoni-pasto-novita-legge-bilancio-2026-cosa-cambia', k: 'secondary' },
+    it_fringe: { t: 'Leggi oggi: fringe benefits 2026, rules and limits (1 000 € / 2 000 €)', u: 'https://www.leggioggi.it/fringe-benefitaziendali-2026-regole-di-quest-anno/', k: 'secondary' },
+    it_car: { t: 'Sicurauto: fringe benefit for company cars 2026 (ACI cost tables, 10 / 20 / 50 %)', u: 'https://www.sicurauto.it/news/attualita-e-curiosita/fringe-benefit-le-nuove-tabelle-aci/', k: 'secondary' },
     be_starter: { t: 'Securex: reduced minimum contributions for first-time starters (primostarters)', u: 'https://www.securex.be/fr/lex4you/independant/droits-et-obligations/independant-a-titre-principal/obligations-d-un-independant-a-titre-principal/payer-des-cotisations-sociales/comment-sont-calculees-les-cotisations-sociales/cotisations-minimum-reduites-(primostarters)', k: 'secondary' },
     be_side: { t: 'UCM: main or side activity (rates, contributions)', u: 'https://www.ucm.be/documents/je-demarre/note-dinfo-principal-ou-complementaire', k: 'secondary' },
     be_p215: { t: 'Partena: art. 215 conditions', u: 'https://www.partena-professional.be/fr/node/22729', k: 'secondary' },
@@ -187,6 +196,101 @@
     { sources: ['eor_rippling', 'eor_price'], note: 'Billed to the US company, not taken from your pay. It is here so the scenario compares with invoicing the same budget yourself; set it to 0 to see only the payroll.' });
   const EOR_NOTE = ' The US company signs with Rippling; Rippling\'s local entity (or partner) is your legal employer, with a local contract, local payroll and local social security. Income tax is withheld each month and you file a tax return where you live. You owe no US tax on it unless you are a US citizen or green-card holder.';
 
+  // ---------- Benefits in kind: optional blocks, every value is 0 until you fill it in ----------
+  const sect = (name, list) => list.map(v => Object.assign(v, { section: name }));
+  const cost = (key, label, expr, extra) => sub(key, label, 'expenses', fx(expr), Object.assign({ hideZero: true }, extra));
+  const BEN = 'Company car and benefits';
+  const NOT_IN_CASH = 'Not paid to you in cash: the employer pays it, and what you keep is lower only by the tax it adds.';
+
+  // Belgium. Employees: what the employer pays comes out of the budget before your salary.
+  const beCarValues = () => [
+    V('car_catalog', 'Company car: catalogue value (with options and VAT)', 0), V('car_co2_pct', 'Company car: CO2 percentage of the benefit (4 % for an electric car)', 4, '%'),
+    V('car_age_pct', 'Company car: age coefficient (100 % in the first year)', 100, '%'), V('car_atn_min', 'Company car: minimum benefit per year (2026)', 1690),
+    V('car_cost', 'Company car: yearly cost to the employer (lease, fuel, insurance)', 0), V('car_solidarity_month', 'Company car: CO2 solidarity contribution per month', 0)
+  ];
+  const beCarAtn = () => info('car_atn', 'Company car: benefit in kind per year', fx('if(car_catalog > 0, max(car_catalog * 6 / 7 * car_age_pct / 100 * car_co2_pct / 100, car_atn_min), 0)'),
+    { hideZero: true, sources: ['be_car'], note: 'Catalogue value × 6/7 × age coefficient × CO2 percentage, at least the yearly minimum. 4 % for an electric car; for others it depends on the CO2 emissions against the yearly reference. ' + NOT_IN_CASH });
+  const beCarSolidarity = () => sub('car_solidarity', 'Company car: CO2 solidarity contribution', 'social', fx('car_solidarity_month * 12'),
+    { hideZero: true, sources: ['be_car_sol'], note: 'Paid by the employer to the social security office, whatever you pay for the private use. Copy the monthly amount from your leasing company.' });
+  const beBenefitValues = () => sect(BEN, [
+    ...beCarValues(), V('car_own', 'Company car: what you pay yourself per year', 0),
+    V('mv_days', 'Meal vouchers: days worked with a voucher', 0, ''), V('mv_face', 'Meal vouchers: face value', 10), V('mv_employee', 'Meal vouchers: your share per voucher', 1.09),
+    V('ho_month', 'Home-office allowance paid per month', 0), V('ho_cap', 'Home-office allowance: tax-free ceiling per year (2026)', 1938.44),
+    V('gi_premium', 'Group insurance: premium paid by the employer per year', 0), V('gi_tax_pct', 'Group insurance: premium tax', 4.4, '%'), V('gi_contrib_pct', 'Group insurance: employer special contribution', 8.86, '%')
+  ]);
+  const beBenefitCompanyLines = () => [
+    cost('mv_employer', 'Meal vouchers, paid by the employer', 'mv_days * max(mv_face - mv_employee, 0)', { sources: ['be_mealv'], note: 'Tax-free and free of social contributions up to 8.91 € for the employer and at least 1.09 € for you per voucher (2026). ' + NOT_IN_CASH }),
+    cost('car_employer', 'Company car, paid by the employer (net of what you pay)', 'max(car_cost - car_own, 0)', { note: NOT_IN_CASH }),
+    beCarSolidarity(),
+    cost('ho_paid', 'Home-office allowance, paid by the employer', 'ho_month * 12', { sources: ['be_telework'], note: 'Tax-free up to the ceiling (157.83 € a month until February 2026, 160.99 € from March, 164.21 € from September: about 1 938 € for the year); the rest is added to your taxable pay.' }),
+    sub('gi_saved', 'Group insurance: premium set aside for your pension', 'retained', fx('gi_premium * (1 - gi_tax_pct / 100)'), { hideZero: true, note: 'Paid into your supplementary pension; you receive it at retirement. Premium tax and special contribution rates are the usual ones: confirm them with your insurer.' }),
+    sub('gi_tax', 'Group insurance: premium tax', 'tax', fx('gi_premium * gi_tax_pct / 100'), { hideZero: true }),
+    sub('gi_contrib', 'Group insurance: employer special contribution', 'social', fx('gi_premium * gi_contrib_pct / 100'), { hideZero: true }),
+    info('benefits_total', 'Employer cost of the benefits above', fx('mv_employer + car_employer + car_solidarity + ho_paid + gi_saved + gi_tax + gi_contrib'), { hideZero: true })
+  ];
+  const beBenefitPersonalLines = () => [
+    cost('mv_paid', 'Meal vouchers: your share', 'mv_days * mv_employee'),
+    cost('car_own_paid', 'Company car: what you pay yourself', 'car_own'),
+    beCarAtn(),
+    info('ho_excess', 'Home-office allowance above the tax-free ceiling', fx('max(ho_paid - ho_cap, 0)'), { hideZero: true }),
+    info('extra_taxable', 'Benefits added to your taxable pay', fx('max(car_atn - car_own, 0) + ho_excess'), { hideZero: true })
+  ];
+  const beSrlValues = () => sect(BEN, [
+    ...beCarValues(), V('car_deduct_pct', 'Company car: part of the costs the company can deduct', 100, '%'),
+    V('ipt_premium', 'Individual pension commitment (IPT): yearly contribution of the company', 0), V('ipt_tax_pct', 'IPT: premium tax', 4.4, '%'), V('ipt_cap', 'IPT: maximum contribution allowed (80 % rule, from your insurer; 0 = do not check)', 0)
+  ]);
+  const beSrlCompanyLines = () => [
+    cost('car_company', 'Company car: costs (lease, fuel, insurance)', 'car_cost', { sources: ['be_car'] }),
+    beCarSolidarity(),
+    sub('ipt_saved', 'IPT: contribution set aside for your pension', 'retained', fx('ipt_premium * (1 - ipt_tax_pct / 100)'), { hideZero: true, sources: ['be_ipt'], note: 'Deductible for the company if it respects the 80 % rule (pension plus other pensions at most 80 % of your last normal gross pay): your insurer calculates the maximum. You receive it at retirement.' }),
+    sub('ipt_tax', 'IPT: premium tax', 'tax', fx('ipt_premium * ipt_tax_pct / 100'), { hideZero: true, sources: ['be_ipt'] }),
+    info('ipt_ok', 'IPT: contribution within the maximum', fx('or(ipt_cap <= 0, ipt_premium <= ipt_cap)'), { display: 'yesno', hideZero: true, sources: ['be_ipt'] }),
+    info('car_disallowed', 'Company car: costs the company cannot deduct', fx('car_cost * (100 - car_deduct_pct) / 100'), { hideZero: true, sources: ['be_car'], note: 'The deductible share depends on the fuel type and the date the car was ordered. Added back to the company\'s taxable profit.' })
+  ];
+  const beSrlPersonalLines = () => [
+    beCarAtn(),
+    info('extra_taxable', 'Benefits added to your taxable pay', fx('car_atn'), { hideZero: true })
+  ];
+
+  // Spain
+  const esBenefitValues = () => sect(BEN, [
+    V('meal_days', 'Meal tickets: days worked with a ticket', 0, ''), V('meal_face', 'Meal tickets: value per day', 11), V('meal_exempt', 'Meal tickets: tax-free amount per day', 11),
+    V('health_premium', 'Health insurance paid by the employer per year', 0), V('health_exempt', 'Health insurance: tax-free amount per person', 500),
+    V('car_price', 'Company car: purchase price', 0), V('car_value_pct', 'Company car: yearly value of the private use, share of the price', 20, '%'),
+    V('car_cost', 'Company car: yearly cost to the employer', 0), V('car_own', 'Company car: what you pay yourself per year', 0)
+  ]);
+  const esBenefitCompanyLines = () => [
+    cost('meal_employer', 'Meal tickets, paid by the employer', 'meal_days * meal_face', { sources: ['es_kind'], note: 'Tax-free up to 11 € per day worked, if the ticket is used on a working day. ' + NOT_IN_CASH }),
+    cost('health_employer', 'Health insurance, paid by the employer', 'health_premium', { sources: ['es_kind'], note: 'Tax-free up to 500 € per person a year (1 500 € for a person with a disability).' }),
+    cost('car_employer', 'Company car, paid by the employer (net of what you pay)', 'max(car_cost - car_own, 0)', { sources: ['es_kind'] }),
+    info('benefits_total', 'Employer cost of the benefits above', fx('meal_employer + health_employer + car_employer'), { hideZero: true })
+  ];
+  const esBenefitPersonalLines = () => [
+    cost('car_own_paid', 'Company car: what you pay yourself', 'car_own'),
+    info('car_benefit', 'Company car: value of the private use', fx('max(car_price * car_value_pct / 100 - car_own, 0)'), { hideZero: true, sources: ['es_lirpf', 'es_kind'], note: 'Art. 43 Ley 35/2006: 20 % of the purchase price a year for a car you may also use privately. Social security contributions on the taxable part are not modelled.' }),
+    info('extra_taxable', 'Benefits added to your taxable pay', fx('meal_days * max(meal_face - meal_exempt, 0) + max(health_premium - health_exempt, 0) + car_benefit'), { hideZero: true })
+  ];
+
+  // Italy
+  const itBenefitValues = () => sect(BEN, [
+    V('buoni_days', 'Meal vouchers: days worked with a voucher', 0, ''), V('buoni_face', 'Meal vouchers: value per day', 10), V('buoni_exempt', 'Meal vouchers: tax-free amount per day (electronic; 4 € paper)', 10),
+    V('fringe_amount', 'Goods, services and welfare paid by the employer per year', 0), V('fringe_limit', 'Fringe benefits: tax-free limit', 1000), V('fringe_limit_children', 'Fringe benefits: limit with dependent children', 2000), yesno('fringe_children', 'You have dependent children'),
+    V('car_cost', 'Company car: yearly cost to the employer', 0), V('car_km_cost', 'Company car: ACI cost per km for your model', 0, ''), V('car_km', 'Company car: conventional km a year', 15000, ''),
+    V('car_pct', 'Company car: share taxed (10 % electric, 20 % plug-in, 50 % other)', 50, '%'), V('car_own', 'Company car: what you pay yourself per year', 0)
+  ]);
+  const itBenefitCompanyLines = () => [
+    cost('buoni_employer', 'Meal vouchers, paid by the employer', 'buoni_days * buoni_face', { sources: ['it_buoni'], note: 'Tax-free up to 10 € a day for electronic vouchers (4 € paper) from 2026; anything above is taxable pay. ' + NOT_IN_CASH }),
+    cost('fringe_employer', 'Goods, services and welfare, paid by the employer', 'fringe_amount', { sources: ['it_fringe', 'it_tuir'], note: 'Art. 51 par. 3 TUIR: tax-free up to 1 000 € a year (2 000 € with dependent children); above the limit the whole amount is taxable.' }),
+    cost('car_employer', 'Company car, paid by the employer (net of what you pay)', 'max(car_cost - car_own, 0)', { sources: ['it_car'] }),
+    info('benefits_total', 'Employer cost of the benefits above', fx('buoni_employer + fringe_employer + car_employer'), { hideZero: true })
+  ];
+  const itBenefitPersonalLines = () => [
+    cost('car_own_paid', 'Company car: what you pay yourself', 'car_own'),
+    info('car_benefit', 'Company car: fringe benefit', fx('max(car_km_cost * car_km * car_pct / 100 - car_own, 0)'), { hideZero: true, sources: ['it_car', 'it_tuir'], note: 'Art. 51 par. 4 TUIR: a share of the ACI cost for 15 000 km, set by the type of engine (rules for cars assigned from 2025). Check the ACI table for your exact model. INPS contributions on it are not modelled.' }),
+    info('fringe_taxable', 'Fringe benefits above the tax-free limit', fx('if(fringe_amount > if(fringe_children, fringe_limit_children, fringe_limit), fringe_amount, 0)'), { hideZero: true }),
+    info('extra_taxable', 'Benefits added to your taxable pay', fx('buoni_days * max(buoni_face - buoni_exempt, 0) + fringe_taxable + car_benefit'), { hideZero: true })
+  ];
+
   const PRESETS = [
     {
       id: 'be-smart', group: 'Belgium', name: 'Smart (Belgium)',
@@ -257,15 +361,18 @@
         V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
         ...beExpatValues('Your employer must be the one that recruits you and applies for you.'),
+        ...beBenefitValues(),
         ...BE_PERSONAL()
       ],
       lines: [
         add('budget', 'What the employer spends on you', 'income', data('income')),
+        ...beBenefitCompanyLines(),
         sub('employer_costs', 'Employer social contributions (paid by the employer)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health. Count the 13th month and double holiday pay in the budget.' }),
         subtotal('gross', 'Gross salary'),
         ...beExpatLines(),
         sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
-        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
+        ...beBenefitPersonalLines(),
+        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt + extra_taxable')),
         beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
         beSpecialSoc(),
         keep()
@@ -282,6 +389,7 @@
         V('div_reduced', 'Dividend withholding from year 3 (VVPRbis)', 18, '%'), V('div_standard', 'Dividend withholding, years 1–2', 30, '%'),
         V('dir_flat_pct', 'Director flat-rate expenses', 3, '%'), V('dir_flat_cap', 'Director flat-rate cap', 3200),
         V('soc_min_base', 'Minimum income base for social contributions', 17374.08), V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
+        ...beSrlValues(),
         ...BE_PERSONAL()
       ],
       lines: [
@@ -290,15 +398,18 @@
         sub('accountant_fee', 'Accountant', 'fees', fixed('accountant')),
         sub('company_contrib', 'Company social contribution', 'fees', fixed('company_contribution'), { sources: ['be_cc'] }),
         sub('director_pay_out', 'Director pay (paid to you)', 'none', fixed('director_pay'), { sources: ['be_reform'], note: 'Minimum for the reduced rate: art. 215 CIR 92.' }),
+        ...beSrlCompanyLines(),
         subtotal('company_profit', 'Company profit'),
-        info('reduced_ok', 'Reduced corporate tax rate applies', fx('or(company_year <= min_pay_exempt_years, director_pay >= min(min_director_pay, company_profit))'), { display: 'yesno', sources: ['be_p215'] }),
-        sub('corporate_tax', 'Corporate tax', 'tax', fx('if(company_profit <= 0, 0, if(reduced_ok, min(company_profit, reduced_band) * reduced_rate / 100 + max(company_profit - reduced_band, 0) * standard_rate / 100, company_profit * standard_rate / 100))'), { sources: ['be_corp', 'be_p215'], note: 'Art. 215 CIR 92.' }),
+        info('taxable_profit', 'Taxable profit', fx('company_profit + car_disallowed'), { hideZero: true }),
+        info('reduced_ok', 'Reduced corporate tax rate applies', fx('or(company_year <= min_pay_exempt_years, director_pay >= min(min_director_pay, taxable_profit))'), { display: 'yesno', sources: ['be_p215'] }),
+        sub('corporate_tax', 'Corporate tax', 'tax', fx('if(taxable_profit <= 0, 0, if(reduced_ok, min(taxable_profit, reduced_band) * reduced_rate / 100 + max(taxable_profit - reduced_band, 0) * standard_rate / 100, taxable_profit * standard_rate / 100))'), { sources: ['be_corp', 'be_p215'], note: 'Art. 215 CIR 92.' }),
         subtotal('after_tax', 'Profit after corporate tax'),
         sub('retained', 'Kept in the company', 'retained', fx('max(after_tax, 0) * (100 - payout_pct) / 100'), { hideZero: true }),
         sub('dividend_tax', 'Withholding tax on dividends', 'tax', fx('max(after_tax, 0) * payout_pct / 100 * if(company_year >= 3, div_reduced, div_standard) / 100'), { sources: ['be_prog'], note: 'Art. 269 CIR 92.' }),
         add('director_pay_in', 'Director pay received', 'none', fixed('director_pay')),
         sub('director_social', 'Your social contributions', 'social', scale('max(director_pay - director_social, soc_min_base)', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti'] }),
-        info('director_taxable', 'Your taxable pay', fx('director_pay - director_social')),
+        ...beSrlPersonalLines(),
+        info('director_taxable', 'Your taxable pay', fx('director_pay - director_social + extra_taxable')),
         beIncomeTax('director_tax', 'Your income tax', 'director_taxable - min(director_taxable * dir_flat_pct / 100, dir_flat_cap)', ['be_rates', 'be_dir']),
         keep()
       ]
@@ -312,16 +423,19 @@
         V('employee_soc_pct', 'Employee social contributions', 13.07, '%'),
         V('flat_exp_pct', 'Flat-rate professional expenses', 30, '%'), V('flat_exp_cap', 'Flat-rate expenses cap', 6070),
         ...beExpatValues('With an EOR, its Belgian entity is your employer and must apply for you: ask Rippling whether it does.'),
+        ...beBenefitValues(),
         ...BE_PERSONAL()
       ],
       lines: [
-        eorBudget(),
+        eorBudget(' + benefits_total'),
         eorFee(),
+        ...beBenefitCompanyLines(),
         sub('employer_costs', 'Employer social contributions (paid by the company)', 'social', pct('employer_rate', 'gross - ss_exempt'), { sources: ['be_employer'], note: 'About 25 % basic contributions on private-sector pay, plus small special contributions, workplace accident insurance and occupational health.' }),
         subtotal('gross', 'Gross salary'),
         ...beExpatLines(),
         sub('employee_soc', 'Employee social contributions', 'social', pct('employee_soc_pct', 'gross - ss_exempt'), { sources: ['be_onss'] }),
-        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt')),
+        ...beBenefitPersonalLines(),
+        info('taxable', 'Taxable salary', fx('gross - employee_soc - tax_exempt + extra_taxable')),
         beIncomeTax('income_tax', 'Income tax (withheld monthly, settled in your tax return)', 'taxable - min(taxable * flat_exp_pct / 100, flat_exp_cap)', ['be_rates', 'be_prof']),
         beSpecialSoc(),
         keep()
@@ -372,6 +486,7 @@
         yesno('company_pays_cuota', 'The company pays your RETA cuota', 1), V('work_expenses', 'Other deductible work expenses', 2000),
         V('payout_pct', 'Profit paid out as dividends', 100, '%'), V('company_year', 'Financial year of the company', 3, ''),
         V('new_company_rate', 'Corporate tax, new company', 15, '%'), V('new_company_years', 'New-company rate applies for years', 2, ''),
+        ...esBenefitValues(),
         ...ES_PERSONAL()
       ],
       lines: [
@@ -381,6 +496,7 @@
         sub('director_pay_out', 'Administrator salary (paid to you)', 'none', fixed('director_pay')),
         info('cuota_yearly', 'RETA cuota for administrators, per year', fx('admin_cuota_base * cuota_rate / 100 * 12'), { sources: ['es_cuota'] }),
         sub('cuota_company', 'Your RETA cuota, paid by the company', 'social', fx('if(company_pays_cuota, cuota_yearly, 0)'), { hideZero: true }),
+        ...esBenefitCompanyLines(),
         subtotal('company_profit', 'Company profit'),
         sub('is_new', 'Corporate tax, new-company rate', 'tax', pct('if(company_year <= new_company_years, new_company_rate, 0)', 'max(company_profit, 0)'), { hideZero: true, sources: ['es_is'], note: 'Art. 29 Ley 27/2014 (LIS).' }),
         sub('is_scale', 'Corporate tax, micro-company scale', 'tax', scale('if(company_year <= new_company_years, 0, max(company_profit, 0))', [[50000, 19], [null, 21]]), { hideZero: true, sources: ['es_is'], note: 'Art. 29 Ley 27/2014 (LIS).' }),
@@ -389,8 +505,9 @@
         sub('dividend_tax', 'Tax on dividends (savings scale)', 'tax', scale('max(after_tax, 0) * payout_pct / 100', [[6000, 19], [50000, 21], [200000, 23], [300000, 27], [null, 30]]), { sources: ['es_savings'], note: 'Art. 66 and 76 Ley 35/2006.' }),
         add('director_pay_in', 'Administrator salary received', 'none', fixed('director_pay')),
         sub('cuota_personal', 'Your RETA cuota', 'social', fx('if(company_pays_cuota, 0, cuota_yearly)'), { hideZero: true }),
+        ...esBenefitPersonalLines(),
         esFamily(),
-        info('salary_base', 'Taxable salary', fx('max(director_pay - cuota_personal - work_expenses, 0)')),
+        info('salary_base', 'Taxable salary', fx('max(director_pay - cuota_personal - work_expenses + extra_taxable, 0)')),
         ...esIrpf('salary_base'),
         keep()
       ]
@@ -418,20 +535,23 @@
           sources: ['es_lirpf', 'es_149']
         }),
         V('beckham_rate', 'Beckham law rate', 24, '%'), V('beckham_cap', 'Beckham law rate applies up to', 600000), V('beckham_top', 'Beckham law rate above that', 47, '%'),
+        ...esBenefitValues(),
         ...ES_PERSONAL()
       ],
       lines: [
-        eorBudget(),
+        eorBudget(' + benefits_total'),
         eorFee(),
+        ...esBenefitCompanyLines(),
         sub('employer_costs', 'Employer social security (paid by the company)', 'social', fx('min(gross, max_base) * employer_rate / 100 + solidarity * solid_employer_share / 100'), { sources: ['es_cot', 'es_orden'], note: 'On pay up to the maximum base, plus the employer\'s part of the solidarity contribution.' }),
         subtotal('gross', 'Gross salary'),
+        ...esBenefitPersonalLines(),
         info('solidarity', 'Solidarity contribution on pay above the maximum base (total)', fx('max(min(gross, max_base * 1.1) - max_base, 0) * solid_1 / 100 + max(min(gross, max_base * 1.5) - max_base * 1.1, 0) * solid_2 / 100 + max(gross - max_base * 1.5, 0) * solid_3 / 100'), { hideZero: true, sources: ['es_solid'] }),
         sub('employee_soc', 'Employee social security', 'social', fx('min(gross, max_base) * employee_rate / 100 + solidarity * (100 - solid_employer_share) / 100'), { sources: ['es_cot', 'es_orden'] }),
         info('work_reduction', 'Reduction for low employment income', fx('if(beckham, 0, if(gross - employee_soc <= 14852, 7302, if(gross - employee_soc <= 17673.52, 7302 - 1.75 * (gross - employee_soc - 14852), if(gross - employee_soc <= 19747.5, 2364.34 - 1.14 * (gross - employee_soc - 17673.52), 0))))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 20 Ley 35/2006.' }),
-        info('tax_base', 'Taxable base', fx('if(beckham, 0, max(gross - employee_soc - other_expenses - work_reduction, 0))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 19 Ley 35/2006: social security and a flat 2 000 € are deducted.' }),
+        info('tax_base', 'Taxable base', fx('if(beckham, 0, max(gross - employee_soc - other_expenses - work_reduction + extra_taxable, 0))'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 19 Ley 35/2006: social security and a flat 2 000 € are deducted.' }),
         esFamily(),
         ...esIrpf('tax_base').map(l => Object.assign(l, { hideZero: true })),
-        sub('beckham_tax', 'Tax under the Beckham law', 'tax', fx('if(beckham, min(gross, beckham_cap) * beckham_rate / 100 + max(gross - beckham_cap, 0) * beckham_top / 100, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 93 Ley 35/2006: the year you become resident and the next five, if you were not resident in Spain in the previous five years. Apply within six months of registering with Social Security. No personal minimum or deductions.' }),
+        sub('beckham_tax', 'Tax under the Beckham law', 'tax', fx('if(beckham, min(gross + extra_taxable, beckham_cap) * beckham_rate / 100 + max(gross + extra_taxable - beckham_cap, 0) * beckham_top / 100, 0)'), { hideZero: true, sources: ['es_lirpf'], note: 'Art. 93 Ley 35/2006: the year you become resident and the next five, if you were not resident in Spain in the previous five years. Apply within six months of registering with Social Security. No personal minimum or deductions.' }),
         keep()
       ]
     },
@@ -501,6 +621,7 @@
         V('ires_rate', 'Corporate tax (IRES)', 24, '%'), V('irap_rate', 'Regional tax on production (IRAP)', 3.9, '%'),
         V('gs_rate', 'INPS Gestione Separata rate for directors', 33.72, '%'), V('gs_company_share', 'Part paid by the company', 66.67, '%'), V('gs_cap', 'INPS maximum income base', 122295),
         V('div_tax', 'Tax on dividends', 26, '%'),
+        ...itBenefitValues(),
         ...itImpatriati(), ...IT_PERSONAL()
       ],
       lines: [
@@ -510,6 +631,7 @@
         sub('company_costs', 'Fixed company costs', 'fees', fixed('company_fixed')),
         sub('director_pay_out', 'Director fee (paid to you)', 'none', fixed('director_pay')),
         sub('gs_company', 'INPS on your fee, company\'s two thirds', 'social', fx('min(director_pay, gs_cap) * gs_rate / 100 * gs_company_share / 100'), { sources: ['it_gs'], note: 'Directors pay into the Gestione Separata: two thirds by the company, one third by you.' }),
+        ...itBenefitCompanyLines(),
         subtotal('company_profit', 'Company profit'),
         sub('irap', 'IRAP', 'tax', fx('max(invoiced - company_expenses - commercialista_fee - company_costs, 0) * irap_rate / 100'), { sources: ['it_irap'], note: 'D.Lgs. 446/1997. The director fee and its contributions are not deductible for IRAP. Some regions use another rate.' }),
         sub('ires', 'Corporate tax (IRES)', 'tax', pct('ires_rate', 'max(company_profit, 0)'), { sources: ['it_tuir'], note: 'Art. 77 TUIR. Ignores the small part of IRAP that is deductible.' }),
@@ -518,8 +640,9 @@
         sub('dividend_tax', 'Tax on dividends', 'tax', fx('max(after_tax, 0) * payout_pct / 100 * div_tax / 100'), { sources: ['it_div'], note: 'Art. 27 DPR 600/1973: final 26 % withholding.' }),
         add('director_pay_in', 'Director fee received', 'none', fixed('director_pay')),
         sub('gs_personal', 'INPS on your fee, your third', 'social', fx('min(director_pay, gs_cap) * gs_rate / 100 * (100 - gs_company_share) / 100'), { sources: ['it_gs'] }),
+        ...itBenefitPersonalLines(),
         itImpatriatiLine('director_pay - gs_personal'),
-        info('taxable', 'Taxable fee', fx('director_pay - gs_personal - impatriati_exempt'), { note: 'Taxed like a salary (art. 50 par. 1 c-bis TUIR). Whether the regime for people moving to Italy covers a director fee depends on your case: confirm it with an adviser before ticking it.' }),
+        info('taxable', 'Taxable fee', fx('director_pay - gs_personal - impatriati_exempt + extra_taxable'), { note: 'Taxed like a salary (art. 50 par. 1 c-bis TUIR). Whether the regime for people moving to Italy covers a director fee depends on your case: confirm it with an adviser before ticking it.' }),
         ...itIrpef('taxable', 'work_credit', [
           info('work_credit', 'Tax credit for employment income', fx(IT_EMPLOYEE_CREDIT), { sources: ['it_tuir', 'it_detr'], note: 'Art. 13 par. 1 TUIR, which also covers director fees.' })
         ]),
@@ -536,18 +659,21 @@
         V('employee_rate', 'Employee INPS contributions', 9.19, '%'),
         V('extra_rate', 'Extra employee contribution above the threshold', 1, '%'), V('extra_threshold', 'Threshold for the extra contribution', 56224),
         V('contrib_cap', 'Maximum contribution base (if you started working after 1995)', 122295),
+        ...itBenefitValues(),
         ...itImpatriati(), ...IT_PERSONAL()
       ],
       lines: [
-        eorBudget(' + tfr'),
+        eorBudget(' + tfr + benefits_total'),
         eorFee(),
+        ...itBenefitCompanyLines(),
         sub('employer_costs', 'Employer contributions (paid by the company)', 'social', pct('employer_rate', 'gross')),
         sub('tfr', 'Severance pay set aside (TFR), paid to you when you leave', 'retained', pct('tfr_pct', 'gross'), { note: 'Gross ÷ 13.5, less 0.5 % paid to INPS (art. 2120 Civil Code). Taxed separately when paid out.' }),
         subtotal('gross', 'Gross salary (RAL)'),
+        ...itBenefitPersonalLines(),
         sub('employee_soc', 'Employee INPS contributions', 'social', fx('min(gross, contrib_cap) * employee_rate / 100 + max(min(gross, contrib_cap) - extra_threshold, 0) * extra_rate / 100'), { sources: ['it_inps_emp'] }),
         info('employment_income', 'Employment income after contributions', fx('gross - employee_soc')),
         itImpatriatiLine('employment_income'),
-        info('taxable', 'Taxable salary', fx('employment_income - impatriati_exempt')),
+        info('taxable', 'Taxable salary', fx('employment_income - impatriati_exempt + extra_taxable')),
         ...itIrpef('taxable', 'work_credit + cuneo_credit', [
           info('work_credit', 'Tax credit for employees', fx(IT_EMPLOYEE_CREDIT), { sources: ['it_tuir', 'it_detr'], note: 'Art. 13 par. 1 TUIR.' }),
           info('cuneo_credit', 'Extra tax credit for employees (20 000–40 000 €)', fx('if(and(total_income > 20000, total_income <= 32000), 1000, if(and(total_income > 32000, total_income < 40000), 1000 * (40000 - total_income) / 8000, 0))'), { hideZero: true, sources: ['it_cuneo'], note: 'Tax wedge cut, L. 207/2024.' })
