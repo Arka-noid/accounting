@@ -130,6 +130,8 @@ tr.click:hover td, tr.current td { background: color-mix(in srgb, var(--accent) 
 .status.ok { color: var(--ok); border-color: currentColor; }
 .status.warn { color: var(--warn); border-color: currentColor; }
 .breakdown td.src { font-size: 13px; color: var(--muted); max-width: 420px; }
+.breakdown td.rule { font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.breakdown td.rule .muted { font-size: 12px; }
 .breakdown td.src a { color: var(--ink); font-weight: 600; }
 .breakdown td.src > div + div { margin-top: 2px; }
 .breakdown tr.subtotal td { font-weight: 800; background: var(--panel); }
@@ -255,14 +257,17 @@ dialog.modal footer { flex-wrap: wrap; }
   .entries td.row-end { grid-column: 1 / -1; text-align: left; width: auto; }
   .entries tfoot tr { background: var(--panel); }
   .entries tfoot td:empty { display: none; }
-  /* breakdown: label and amount on one row, the rule and sources under them */
+  /* breakdown: label and amount on one row, the rule, then notes and sources, under them */
   .breakdown thead { display: none; }
   .breakdown, .breakdown tbody { display: block; }
   .breakdown tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; border-bottom: 1px solid var(--line); }
   .breakdown tbody tr:last-child { border-bottom: 0; }
   .breakdown td { border: 0; }
-  .breakdown td.src { grid-column: 1 / -1; max-width: none; padding-top: 0; }
-  .breakdown td.src:empty { display: none; }
+  .breakdown td.num { grid-row: 1; grid-column: 2; }
+  .breakdown td.rule, .breakdown td.src { grid-column: 1 / -1; max-width: none; padding-top: 0; }
+  .breakdown td.rule { white-space: normal; font-size: 13px; padding-top: 0; padding-bottom: 6px; }
+  .breakdown td.rule > div { display: inline; margin-left: 6px; }
+  .breakdown td.rule:empty, .breakdown td.src:empty { display: none; }
   .li-head .field:not(.grow) { flex: 1 1 100%; }
   .li-amt { min-width: 0; flex: 1 1 auto; justify-content: flex-start; }
 }

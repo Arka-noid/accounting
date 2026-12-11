@@ -34,6 +34,16 @@
     }
     return t;
   };
+  /** Rate (%) of the bracket that x falls in. */
+  const bracketRate = (x, brackets) => {
+    let prev = 0;
+    for (const [lim, rate] of brackets || []) {
+      const top = lim == null || lim === '' ? Infinity : +lim;
+      if (x <= top && x > prev) return +rate || 0;
+      prev = top;
+    }
+    return 0;
+  };
   /** Value of the first band whose upper limit is >= x (the last band if none). */
   const band = (x, brackets) => {
     for (const [lim, value] of brackets || []) if (lim == null || lim === '' || x <= +lim) return +value || 0;
@@ -217,7 +227,12 @@
     return sum(keys, k => field === 'deductible' ? a.byCategory[k].deductible : field === 'nondeductible' ? a.byCategory[k].amount - a.byCategory[k].deductible : a.byCategory[k].amount);
   }
 
-  function lineValue(line, vars, a) {
+  /**
+   * A line's amount. `rule`, if given, receives the rate the line applied:
+   * percent lines { rate, base, capped }, progressive scales { average, marginal, base, capped }.
+   */
+  function lineValue(line, vars, a, rule) {
+    rule = rule || {};
     const c = line.calc || { type: 'fixed', amount: 0 };
     const n = (x, f) => num(x, vars, f);
     switch (c.type) {
@@ -227,21 +242,27 @@
         let base = n(c.base, vars.total);
         if (c.minBase != null && c.minBase !== '') base = Math.max(base, n(c.minBase));
         if (c.maxBase != null && c.maxBase !== '') base = Math.min(base, n(c.maxBase));
-        let v = base * n(c.rate, 0) / 100;
-        if (c.cap != null && c.cap !== '') v = Math.min(v, n(c.cap));
+        const rate = n(c.rate, 0);
+        let v = base * rate / 100;
+        if (c.cap != null && c.cap !== '' && v > n(c.cap)) { v = n(c.cap); rule.capped = true; }
+        rule.rate = rate; rule.base = base;
         return v;
       }
       case 'scale': {
         const base = n(c.base, vars.total);
         let v;
+        const sur = 1 + n(c.surcharge, 0) / 100;
         if (c.mode === 'band') v = band(base, c.brackets);
         else {
           const allowance = n(c.allowance, 0), other = n(c.stackOn, 0);
           const f = x => Math.max(progressive(x, c.brackets) - progressive(allowance, c.brackets), 0);
           v = f(base + other) - f(other);
+          rule.base = base;
+          rule.marginal = base + other > allowance ? bracketRate(base + other, c.brackets) * sur : 0;
         }
-        v *= 1 + n(c.surcharge, 0) / 100;
-        if (c.cap != null && c.cap !== '') v = Math.min(v, n(c.cap));
+        v *= sur;
+        if (c.cap != null && c.cap !== '' && v > n(c.cap)) { v = n(c.cap); rule.capped = true; rule.marginal = 0; }
+        if (rule.base > 0) rule.average = v / rule.base * 100;
         return v;
       }
       case 'formula': return n(c.expr, 0);
@@ -265,7 +286,8 @@
 
   /**
    * Evaluate a scenario on aggregated books (from `aggregate`).
-   * Returns { net, income, buckets, lines: [{..line, amount, value, error}], errors, converged }.
+   * Returns { net, income, buckets, lines: [{..line, amount, value, error, rule}], errors, converged }.
+   * `rule` is the rate the line applied (see `lineValue`), or null.
    */
   function run(scenario, a) {
     const values = {};
@@ -275,7 +297,7 @@
       expenses_nondeductible: a.expenses - a.deductible, months: 12
     }, values);
     const lines = scenario.lines || [];
-    const n = lines.length, vals = new Array(n).fill(0), errs = new Array(n).fill(null);
+    const n = lines.length, vals = new Array(n).fill(0), errs = new Array(n).fill(null), rules = new Array(n).fill(null);
     const keys = [...new Set(lines.filter(l => l.key).map(l => l.key))];
     let prev = {}, converged = false, total = 0;
     for (let pass = 0; pass < 200; pass++) {
@@ -287,14 +309,15 @@
         const l = lines[i];
         vars.total = total;
         let value = 0, error = null;
+        const rule = {};
         try {
-          value = l.effect === 'subtotal' ? total : lineValue(l, vars, a);
+          value = l.effect === 'subtotal' ? total : lineValue(l, vars, a, rule);
           if (!Number.isFinite(value)) value = 0;
         } catch (e) { error = e.message; value = 0; }
         if (l.effect === 'add') total += value;
         else if (l.effect === 'subtract') total -= value;
         if (l.key) vars[l.key] = value;
-        vals[i] = value; errs[i] = error;
+        vals[i] = value; errs[i] = error; rules[i] = Object.keys(rule).length ? rule : null;
       }
       const cur = {};
       let diff = 0;
@@ -303,7 +326,7 @@
       if (pass > 0 && diff < 1e-6) { converged = true; break; }
       if (!keys.length) { converged = true; break; }
     }
-    const out = lines.map((l, i) => Object.assign({}, l, { value: vals[i], amount: l.effect === 'subtract' ? -vals[i] : vals[i], error: errs[i] }));
+    const out = lines.map((l, i) => Object.assign({}, l, { value: vals[i], amount: l.effect === 'subtract' ? -vals[i] : vals[i], error: errs[i], rule: rules[i] }));
     const buckets = Object.fromEntries(BUCKETS.map(b => [b, 0]));
     let income = 0;
     for (const l of out) {

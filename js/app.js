@@ -117,11 +117,22 @@
     });
   }
   const visibleLines = r => r.lines.filter(l => !(l.hideZero && Math.abs(l.value) < 0.005));
+  /** The rate a line applied: a percentage, or a scale's average and marginal rates. Empty for other lines. */
+  function ruleHtml(l) {
+    const x = l.rule;
+    if (!x || l.display === 'percent' || l.display === 'yesno') return '';
+    const capped = x.capped ? ' <span class="muted">capped</span>' : '';
+    if (x.rate != null) return `<b>${number(x.rate, 2)} %</b>${capped}`;
+    if (x.average != null) return `<b>${number(x.average, 1)} %</b> <span class="muted">average</span>`
+      + (x.marginal ? `<div class="muted">${number(x.marginal, 2)} % marginal</div>` : '') + (x.capped ? `<div class="muted">capped</div>` : '');
+    return '';
+  }
   function breakdownTable(r) {
     return `<div class="table-wrap"><table class="breakdown">
-      <thead><tr><th>Line</th><th class="num">Per year</th><th class="src">Rule and source</th></tr></thead>
+      <thead><tr><th>Line</th><th class="rule">Rule</th><th class="num">Per year</th><th class="src">Notes and sources</th></tr></thead>
       <tbody>${visibleLines(r).map(l => `<tr class="${l.effect}${l.result ? ' result' : ''}${l.error ? ' has-error' : ''}">
         <td>${esc(l.label)}${l.error ? `<div class="error">${esc(l.error)}</div>` : ''}</td>
+        <td class="rule">${ruleHtml(l)}</td>
         <td class="num">${lineValue(l)}</td>
         <td class="src">${sourcesHtml(l)}</td></tr>`).join('')}</tbody></table></div>`;
   }
