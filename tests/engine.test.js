@@ -82,6 +82,19 @@ test('engine: percent limits, progressive and band scales, allowance and stackin
   assert.strictEqual(L({ type: 'scale', mode: 'band', base: 9999, brackets: [[1000, 5], [null, 9]] }), 9);
 });
 
+test('engine: each line reports the rate it applied', () => {
+  const R = calc => Engine.run({ values: [{ key: 'r', value: 12.5 }], lines: [{ key: 'x', effect: 'info', calc }] }, Engine.aggregate({}, {})).lines[0].rule;
+  assert.deepStrictEqual(R({ type: 'percent', rate: 'r', base: 1000 }), { rate: 12.5, base: 1000 });
+  assert.deepStrictEqual(R({ type: 'percent', rate: 10, base: 5000, cap: 300 }), { rate: 10, base: 5000, capped: true });
+  const br = [[10000, 10], [null, 20]];
+  assert.deepStrictEqual(R({ type: 'scale', base: 20000, brackets: br }), { base: 20000, marginal: 20, average: 15 });
+  assert.strictEqual(R({ type: 'scale', base: 5000, brackets: br, stackOn: 10000 }).marginal, 20);   // stacked on other income
+  assert.strictEqual(R({ type: 'scale', base: 5000, brackets: br, allowance: 6000 }).marginal, 0);   // below the allowance
+  assert.strictEqual(R({ type: 'scale', mode: 'band', base: 1500, brackets: [[1000, 5], [null, 9]] }), null);   // a band is an amount, not a rate
+  assert.strictEqual(R({ type: 'formula', expr: '1 + 1' }), null);
+  assert.strictEqual(line(run('be-smart'), 'employee_soc').rule.rate, 13.07);
+});
+
 test('engine: circular rules converge', () => {
   // Contribution of 20 % on what is left after the contribution: x = 0.2 (1000 − x) → x = 166.67
   const r = Engine.run({ lines: [
