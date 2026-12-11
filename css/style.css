@@ -185,6 +185,9 @@ details.as-table .table-wrap { margin-top: 8px; }
 .seg-net { background: var(--s-net); } .seg-social { background: var(--s-social); } .seg-tax { background: var(--s-tax); }
 .seg-fees { background: var(--s-fees); } .seg-expenses { background: var(--s-expenses); border: 1px solid var(--line); } .seg-retained { background: var(--s-retained); }
 .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px; max-width: 260px; }
+.tip.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; max-width: min(420px, calc(100vw - 16px)); overflow-wrap: anywhere; }
+.formula-tag { min-height: 0; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: help; }
+.formula-tag:hover, .formula-tag:focus-visible { color: var(--ink); border-color: currentColor; }
 
 /* ---------- scenarios ---------- */
 .result-bar { position: sticky; top: 61px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); }
