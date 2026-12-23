@@ -108,8 +108,10 @@ test('engine: bracket limits and rates may be formulas', () => {
 test('presets: corporate tax, dividend withholding and contributions report the rate they apply', () => {
   const srl = run('be-srl');
   assert.strictEqual(line(srl, 'corporate_tax').rule.marginal, 20);                    // reduced rate on the first 100 000 €
-  assert.strictEqual(line(srl, 'dividend_tax').rule.rate, 18);                         // VVPRbis rate from the third year (art. 269 CIR 92)
-  assert.strictEqual(line(run('be-srl', { company_year: 1 }), 'dividend_tax').rule.rate, 30);
+  assert.strictEqual(line(srl, 'dividend_tax').rule.rate, 18);                         // VVPRbis rate (art. 269 CIR 92)
+  // the third financial year after the one of the contribution is the company's fourth (Doc. 56 1378/027, case 5)
+  for (const y of [1, 2, 3]) assert.strictEqual(line(run('be-srl', { company_year: y }), 'dividend_tax').rule.rate, 30);
+  assert.strictEqual(line(run('be-srl', { company_year: 4 }), 'dividend_tax').rule.rate, 18);
   assert.strictEqual(line(run('be-srl', { director_pay: 0, company_year: 6 }), 'corporate_tax').rule.marginal, 25);   // no minimum pay: standard rate
   const it = run('it-srl');
   for (const [k, rate] of [['ires', 24], ['irap', 3.9], ['dividend_tax', 26]]) assert.strictEqual(line(it, k).rule.rate, rate, k);
@@ -162,13 +164,13 @@ test('aggregate: year filter, categories, months, VAT per quarter, unpaid', () =
 // ---------- presets ----------
 // These figures were produced by the previous, hand-coded models on the same inputs.
 test('presets reproduce the reference figures', () => {
-  near(run('be-self').net, 47981.23);
-  near(run('be-srl').net, 59376.22);
+  near(run('be-self').net, 48080.21);
+  near(run('be-srl').net, 59475.19);
   near(run('es-autonomo').net, 61659.48);
   near(run('es-sl').net, 65687.35);
   near(run('generic').net, 57966.67);
   near(run('be-self', { other_income: 30000 }).net, 39123.24);
-  near(run('be-srl', { company_year: 1 }).net, 55026.74);
+  near(run('be-srl', { company_year: 1 }).net, 55125.72);
   near(run('es-autonomo', { children: 2 }).net, 62628.48);
   near(run('es-autonomo', { tarifa_plana: 1 }).net, 65082.98);
 });
@@ -241,7 +243,7 @@ test('EOR, Belgium: employer contributions and the fee come out of the budget, t
   near(line(r, 'gross').value, gross, 0.01);
   near(line(r, 'employee_soc').value, gross * 0.1307, 0.01);
   assert.strictEqual(line(r, 'special_soc').value, 731.28);
-  near(r.net, 44126.41);
+  near(r.net, 44225.38);
   // A contract gross salary sets the budget instead of the income entries.
   const c = run('eor-be', { contract_gross: 60000 });
   near(line(c, 'gross').value, 60000, 0.01);
@@ -294,7 +296,7 @@ test('special tax regimes are optional: off by default, with requirements and kn
     assert.ok(v.sources.length && v.sources.every(k => Presets.SOURCES[k]), v.key);
     assert.ok(v.sources.some(k => Presets.SOURCES[k].k === 'official'), `${v.key} cites an official source`);
   }
-  assert.deepStrictEqual(found.sort(), ['be-employee:expat_regime', 'be-self:starter', 'eor-be:expat_regime', 'eor-es:beckham', 'eor-it:impatriati', 'es-autonomo:tarifa_plana', 'it-forfettario:startup', 'it-ordinario:impatriati', 'it-srl:impatriati']);
+  assert.deepStrictEqual(found.sort(), ['be-employee:expat_regime', 'be-self:starter', 'be-srl:copyright_regime', 'eor-be:expat_regime', 'eor-es:beckham', 'eor-it:impatriati', 'es-autonomo:tarifa_plana', 'it-forfettario:startup', 'it-ordinario:impatriati', 'it-srl:impatriati']);
   // The Belgian regime needs 70 000 € of gross pay: below that, ticking it changes nothing.
   const low = run('eor-be', { contract_gross: 50000, expat_regime: 1 });
   assert.strictEqual(line(low, 'expat_ok').value, 0);
@@ -314,15 +316,15 @@ test('comparisons: the income needed for a target net, and the first five years'
   const eor = Engine.withValues(S.scenarios.find(s => s.id === 'eor-be'), { contract_gross: 60000 });
   const need = Engine.solveIncome(eor, a, 36000);
   assert.ok(need.income > need.x, 'the client pays more than the gross salary');
-  // Belgian SRL: 30 % dividend withholding in the first two years, the reduced rate from year 3
+  // Belgian SRL: 30 % dividend withholding in the first three years, the reduced rate from year 4
   const srl = Engine.overYears(S.scenarios.find(s => s.id === 'be-srl'), a, 5).map(r => r.net);
-  assert.ok(srl[0] === srl[1] && srl[2] > srl[1] && srl[2] === srl[4], srl.join(' '));
+  assert.ok(srl[0] === srl[2] && srl[3] > srl[2] && srl[3] === srl[4], srl.join(' '));
   // a ticked regime ends after its legal duration (Beckham: 6 years)
   const es = Engine.withValues(S.scenarios.find(s => s.id === 'eor-es'), { beckham: 1, contract_gross: 120000 });
   const ys = Engine.overYears(es, a, 7).map(r => r.net);
   assert.ok(ys[5] > ys[6] + 1000, 'the regime stops in year 7: ' + ys.join(' '));
-  // every regime has a duration
-  for (const s of S.scenarios) for (const v of s.values) if (v.requires) assert.ok(v.years > 0, s.id + ' ' + v.key);
+  // every regime has a legal duration, except copyright income, which has none
+  for (const s of S.scenarios) for (const v of s.values) if (v.requires && v.key !== 'copyright_regime') assert.ok(v.years > 0, s.id + ' ' + v.key);
 });
 
 test('Belgium, side activity: no contributions below the threshold, 20.5 % above, no minimum base', () => {
@@ -340,7 +342,7 @@ test('Belgium, starter: ticking the regime lowers the minimum base, never raises
   const normal = runOn('be-self', small), starter = runOn('be-self', small, { starter: 1 });
   near(line(normal, 'social').value, 17374.08 * 0.205 * 1.0405, 0.01);
   near(line(starter, 'social').value, 8972.07 * 0.205 * 1.0405, 0.01);
-  near(run('be-self').net, 47981.23);                      // off by default: unchanged
+  near(run('be-self').net, 48080.21);                      // off by default: unchanged
 });
 
 test('Belgium, employee: employer costs, ONSS, tax and the special contribution', () => {
@@ -410,7 +412,7 @@ test('Belgium, SRL: the non-deductible share of the car is added back to the tax
   near(line(r, 'ipt_tax').value, 220, 0.01);
   assert.strictEqual(line(run('be-srl', { ipt_premium: 5000, ipt_cap: 4000 }), 'ipt_ok').value, 0);
   assert.strictEqual(line(run('be-srl', { ipt_premium: 3000, ipt_cap: 4000 }), 'ipt_ok').value, 1);
-  near(run('be-srl').net, 59376.22);                                              // off by default: unchanged
+  near(run('be-srl').net, 59475.19);                                              // off by default: unchanged
 });
 
 test('Spain, benefits: meal tickets above 11 €, health insurance above 500 € and the 20 % car value are taxable', () => {
@@ -486,4 +488,41 @@ test('equity pay and a salary in a foreign currency', () => {
   near(line(f, 'fx_exposure').value, 6880, 0.01);
   near(run('eor-es', { contract_gross: 60000 }).lines.find(l => l.key === 'gross').value, 60000, 0.01);   // the euro salary still works
   assert.strictEqual(line(run('be-self', { months_here: 4 }), 'resident_ok').value, 0);
+});
+
+test('Belgium, PLCI: deducted before tax and contributions, up to 8.5 % of the income and the ceiling', () => {
+  for (const id of ['be-self', 'be-self-side', 'be-srl']) {
+    const r0 = run(id), r = run(id, { plci_premium: 3000 });
+    near(line(r, 'plci_paid').value, 3000, 0.01);
+    assert.ok(r0.net - r.net < 1800, `${id}: 3 000 € of PLCI costs ${r0.net - r.net}`);
+    const top = run(id, { plci_premium: 9000 });
+    near(line(top, 'plci_paid').value, line(top, 'plci_max').value, 0.01);
+    assert.ok(line(top, 'plci_paid').value <= 4251.39);
+  }
+  near(line(run('be-srl', { director_pay: 90000, plci_premium: 9000 }), 'plci_paid').value, 4251.39, 0.01);
+  const low = run('be-srl', { director_pay: 24000, plci_premium: 9000 });
+  near(line(low, 'plci_paid').value, (24000 - line(low, 'director_social').value) * 0.085, 0.01);
+});
+
+test('Belgium, SRL: copyright income is taxed at 15 %, at most 30 % of the total, only when the regime is ticked', () => {
+  assert.strictEqual(run('be-srl', { copyright_pct: 30 }).net, run('be-srl').net);
+  const r = run('be-srl', { director_pay: 35000, copyright_regime: 1, copyright_pct: 30, communal: 0 });
+  near(line(r, 'copyright_gross').value, 15000, 0.01);                       // 15 000 of 50 000 is 30 %
+  near(line(r, 'copyright_tax').value, 2250, 0.01);
+  near(line(run('be-srl', { director_pay: 35000, copyright_regime: 1, copyright_pct: 60 }), 'copyright_gross').value, 15000, 0.01);
+  const plain = run('be-srl', { director_pay: 35000, communal: 0 });
+  near(line(r, 'director_social').value, line(plain, 'director_social').value, 0.01);
+  near(line(r, 'director_tax') ? line(r, 'director_tax').value : 0, line(plain, 'director_tax') ? line(plain, 'director_tax').value : 0, 0.01);
+});
+
+test('Belgium, SRL: meal vouchers and home office through the company; a car above 20 % of the pay loses the reduced rate', () => {
+  const r = run('be-srl', { mv_days: 200, ho_month: 150 });
+  near(line(r, 'mv_employer').value, 200 * 8.91, 0.01);
+  near(line(r, 'mv_disallowed').value, 200 * 4.91, 0.01);
+  near(line(r, 'taxable_profit').value - line(r, 'company_profit').value, 200 * 4.91, 0.01);
+  near(line(r, 'ho_paid').value, 1800, 0.01);
+  assert.strictEqual(line(run('be-srl', { company_year: 1, director_pay: 20000 }), 'reduced_ok').value, 1);
+  const car = run('be-srl', { company_year: 1, director_pay: 10000, car_catalog: 60000, car_co2_pct: 18 });
+  assert.strictEqual(line(car, 'reduced_ok').value, line(car, 'car_atn').value <= (10000 + line(car, 'benefits_taxable').value) * 0.2 ? 1 : 0);
+  assert.strictEqual(line(car, 'reduced_ok').value, 0);
 });

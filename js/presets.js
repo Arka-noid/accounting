@@ -19,6 +19,14 @@
     be_reform: { t: 'Chamber: income tax reform (Doc. 56 1243)', u: 'https://www.dekamer.be/FLWB/PDF/56/1243/56K1243011.pdf', k: 'official' },
     be_inasti: { t: 'FPS Social Security / INASTI: 2026 contribution table', u: 'https://socialsecurity.belgium.be/sites/default/files/content/docs/fr/elaboration-politique-sociale/independants/note_de_cotisations_2026_tableau_fr.pdf', k: 'official' },
     be_prog: { t: 'Chamber: Programme Law of 30 May 2026 (Doc. 56 1378)', u: 'https://www.lachambre.be/FLWB/Pdf/56/1378/56K1378027.pdf', k: 'official' },
+    be_bill: { t: 'Chamber: income tax reform, bill and explanations (Doc. 56 1243/001: tax-free amount, minimum director pay, software copyright)', u: 'https://www.lachambre.be/FLWB/PDF/56/1243/56K1243001.pdf', k: 'official' },
+    be_div: { t: 'Deg & Partners: VVPRbis at 18 % and the liquidation reserve from July 2026 (years, rates)', u: 'https://blog.degandpartners.com/fr/article/vvprbis-et-reserve-de-liquidation-le-precompte-mobilier-releve-a-18-au-1er-juillet-2026/31637', k: 'secondary' },
+    be_ipp26: { t: 'OECCBB: the income tax reform published on 29 July 2026 (tax-free amount, director pay, dates)', u: 'https://blog.oeccbb.be/fr/article/la-reforme-de-limpot-des-personnes-physiques-votee-a-la-chambre-parametres-seuils-et-calendrier.-tout-ce-que-le-professionnel-doit-retenir/31747', k: 'secondary' },
+    be_copy: { t: 'Deg & Partners: copyright income in 2026, open again to software (15 %, 30 % of the total, 77 220 €)', u: 'https://blog.degandpartners.com/fr/article/droits-dauteur-et-remuneration-le-regime-est-rouvert-aux-developpeurs-mais-sans-le-meme-forfait-de-frais/32623', k: 'secondary' },
+    be_plci: { t: 'INASTI: free supplementary pension (PLCI), rates from 2026', u: 'https://www.inasti.be/fr/actualites/modifications-de-la-plci', k: 'official' },
+    be_plci_cap: { t: 'Partners Group: PLCI ceiling for 2026 (4 251.39 €)', u: 'https://partnersgroup.be/blog/nouveautes-fiscales-2026-societes-independants', k: 'secondary' },
+    be_dirpay: { t: 'OECCBB: director pay in 2026, table of the figures (benefits at most 20 %, meal vouchers, home office)', u: 'https://blog.oeccbb.be/fr/article/remuneration-du-dirigeant-2026-table-de-concordancedes-parametres-modifies-par-la-loi-programme-du-30mai-et-la-reforme-de-lipp/32165', k: 'secondary' },
+    be_dir_mv: { t: 'Securex: meal vouchers for company directors', u: 'https://www.securex.be/fr/inspiration/entrepreneuriat/developper-votre-entreprise/cheques-repas-pour-dirigeants-d-entreprise', k: 'secondary' },
     be_corp: { t: 'belgium.be: corporate tax', u: 'https://www.belgium.be/fr/economie/entreprise/fiscalite_et_comptabilite/impots_des_societes', k: 'official' },
     be_car: { t: 'BDO: benefits in kind 2026 (company car formula, minimum, CO2 percentages)', u: 'https://www.bdo.be/en-gb/insights/fiches/2026/benefits-in-kind', k: 'secondary' },
     be_car_sol: { t: 'Securex: company car, the 2026 CO2 solidarity contribution', u: 'https://www.securex.be/en/lex4you/employer/news/company-car-the-solidarity-contribution-for-2026-is-now-known', k: 'secondary' },
@@ -95,7 +103,7 @@
   const BE_TAX = [[16720, 25], [29510, 40], [51070, 45], [null, 50]];
   const BE_SOC = [[75024.54, 20.5], [110562.42, 14.16], [null, 0]];
   const BE_PERSONAL = () => [
-    V('exempt', 'Tax-free amount', 11180), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
+    V('exempt', 'Tax-free amount', 11550), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
     V('communal', 'Municipal surcharge', 7, '%'), V('other_income', 'Other taxable income this year (salary, pension)', 0),
     ...beHousehold()
   ];
@@ -105,7 +113,7 @@
   ]);
   const beIncomeTax = (key, label, base, src) => sub(key, label, 'tax',
     scale(base, BE_TAX, { allowance: 'exempt + extra_exempt + if(children <= 0, 0, if(children == 1, child_amt_1, if(children == 2, child_amt_2, if(children == 3, child_amt_3, child_amt_3 + (children - 3) * child_amt_more))))', stackOn: 'other_income', surcharge: 'communal' }),
-    { sources: src || ['be_rates'], note: 'Art. 130–131 CIR 92. Other taxable income is added below this income, so it raises your rate.' });
+    { sources: (src || ['be_rates']).concat('be_bill', 'be_ipp26'), note: 'Art. 130–131 CIR 92. Other taxable income is added below this income, so it raises your rate.' });
   const ES_STATE = [[12450, 9.5], [20200, 12], [35200, 15], [60000, 18.5], [300000, 22.5], [null, 24.5]];
   const ES_REGION = [[12450, 9.5], [20200, 12], [35200, 15], [60000, 18.5], [null, 22.5]];
   const ES_PERSONAL = () => [
@@ -142,6 +150,14 @@
     info('ss_exempt', 'Expat allowance free of social contributions', pct('expat_ss_pct', 'if(expat_ok, gross, 0)', { cap: 'expat_ss_cap' }), { hideZero: true, sources: ['be_expat'] }),
     info('tax_exempt', 'Expat allowance free of income tax', pct('expat_tax_pct', 'if(expat_ok, gross, 0)'), { hideZero: true, sources: ['be_expat'] })
   ];
+  /** Free supplementary pension for the self-employed (PLCI / VAPZ): deducted like a social contribution, up to a share of your net income and a ceiling. */
+  const bePlciValues = () => sect(PEN, [
+    V('plci_premium', 'Free supplementary pension (PLCI): what you pay per year', 0), V('plci_pct', 'PLCI: at most this share of your net professional income', 8.5, '%'), V('plci_cap', 'PLCI: yearly ceiling', 4251.39)
+  ]);
+  const bePlciLines = net => [
+    info('plci_max', 'PLCI: the most you can deduct', pct('plci_pct', `if(plci_premium > 0, max(${net}, 0), 0)`, { cap: 'plci_cap' }), { hideZero: true, sources: ['be_plci', 'be_plci_cap'], note: 'The law looks at your income of three years ago; in your first years, at your current income. Shown here on this year\'s income.' }),
+    sub('plci_paid', 'Free supplementary pension (PLCI)', 'retained', fx('min(plci_premium, plci_max)'), { hideZero: true, worth: 'pension', sources: ['be_plci'], note: 'Deducted from your professional income like a social contribution, so it lowers both your tax and your contributions. Paid out at retirement, and taxed lightly then. Anything above the maximum is left out.' })
+  ];
   const beSpecialSoc = () => sub('special_soc', 'Special social security contribution', 'social', scale('gross - employee_soc', [[18592.02, 0], [21070.96, 9], [60181.95, 1.3], [null, 0]], { cap: 731.28 }), { sources: ['be_onss'], note: 'Withheld monthly; the scale shown is for a single person. For a couple it depends on the household\'s income.' });
 
   // Belgian self-employed: the same lines for the main activity and the side activity, which differ in the social contributions
@@ -149,6 +165,7 @@
     V('accountant', 'Accountant per year', 1500),
     yesno('use_flat_rate', 'Use the flat-rate deduction instead of real expenses'), V('flat_cap', 'Flat-rate deduction cap', 5340),
     V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
+    ...bePlciValues(),
     ...extraValues('BE')
   ];
   const beSelfLines = social => [
@@ -156,8 +173,9 @@
     sub('prof_expenses', 'Professional expenses (deductible part)', 'expenses', data('expenses', 'deductible'), { sources: ['be_prof'], note: 'Real expenses, art. 49 CIR 92.' }),
     sub('accountant_fee', 'Accountant', 'fees', fixed('accountant')),
     social,
+    ...bePlciLines('taxable_income + plci_paid'),
     info('flat_rate', 'Flat-rate deduction', scale('if(use_flat_rate, taxable_income, 0)', [[7720, 28.7], [15340, 10], [25530, 5], [null, 3]], { cap: 'flat_cap' }), { hideZero: true, sources: ['be_prof'], note: 'Art. 51 CIR 92. Used instead of real expenses when "use flat rate" is 1.' }),
-    info('taxable_income', 'Taxable income', fx('invoiced - accountant_fee - if(use_flat_rate, flat_rate, prof_expenses) - social')),
+    info('taxable_income', 'Taxable income', fx('invoiced - accountant_fee - if(use_flat_rate, flat_rate, prof_expenses) - social - plci_paid')),
     beIncomeTax('income_tax', 'Income tax', 'taxable_income + extra_taxable'),
     nondeductible(),
     ...extraLines('BE', { taxExpr: 'income_tax' }),
@@ -211,7 +229,7 @@
   // ---------- Benefits in kind: optional blocks, every value is 0 until you fill it in ----------
   const sect = (name, list) => list.map(v => Object.assign(v, { section: name }));
   const cost = (key, label, expr, extra) => sub(key, label, 'expenses', fx(expr), Object.assign({ hideZero: true, worth: 'perk' }, extra));
-  const BEN = 'Benefits in kind', PEN = 'Pension and savings', OTH = 'Other income', EQ = 'Equity pay', FXS = 'Salary in a foreign currency', HH = 'Household', ABROAD = 'Living or working abroad';
+  const BEN = 'Benefits in kind', COPY = 'Copyright income', PEN = 'Pension and savings', OTH = 'Other income', EQ = 'Equity pay', FXS = 'Salary in a foreign currency', HH = 'Household', ABROAD = 'Living or working abroad';
   const NOT_IN_CASH = 'Not paid to you in cash: the employer pays it, and what you keep is lower only by the tax it adds.';
   /** Private expenses the employer or your company pays for you (part of your phone, home, car...): taxed as a benefit in kind. */
   const privValues = () => [
@@ -259,11 +277,33 @@
   ];
   const beSrlValues = () => sect(BEN, [
     ...beCarValues(), V('car_deduct_pct', 'Company car: part of the costs the company can deduct', 100, '%'),
+    V('atn_max_pct', 'Flat-rate benefits (car, housing): largest share of your pay for the reduced corporate tax rate', 20, '%'),
+    V('mv_days', 'Meal vouchers: days worked with a voucher', 0, ''), V('mv_face', 'Meal vouchers: face value', 10), V('mv_employee', 'Meal vouchers: your share per voucher', 1.09), V('mv_deduct', 'Meal vouchers: what the company can deduct per voucher', 4),
+    V('ho_month', 'Home-office allowance paid per month', 0), V('ho_cap', 'Home-office allowance: tax-free ceiling per year (2026)', 1938.44),
     ...privValues()
-  ]).concat(sect(PEN, [
+  ]).concat(bePlciValues(), sect(COPY, [
+    regime('copyright_regime', 'Copyright income (software, documentation)', {
+      note: 'Part of what the company pays you is for the copyright on what you write. It is taxed at 15 % instead of the income tax scale, and is in principle free of social contributions. It cannot be more than 30 % of your pay and copyright income together, nor 77 220 € a year. Software is back in the regime since 1 January 2026.',
+      requires: [
+        'You write original work protected by copyright (code, documentation, tutorials) and own the rights to it before you transfer them.',
+        'A written agreement transfers or licenses the rights to your company, separately from your services, for a price you can justify.',
+        'The rights go on to a third party that communicates the work to the public or reproduces it. Code used only inside one client does not qualify.',
+        'The client contract fits: a clause that makes all work the client\'s own from the start leaves you nothing to transfer.',
+        'With one steady client the tax office may contest it. Ask for an advance ruling (SDA / DVB) before you rely on it.'
+      ],
+      sources: ['be_bill', 'be_copy']
+    }),
+    V('copyright_pct', 'Copyright income: share of your pay and copyright income together', 0, '%'), V('copyright_max_pct', 'Copyright income: largest share allowed', 30, '%'),
+    V('copyright_cap', 'Copyright income: yearly ceiling (2026)', 77220), V('copyright_tax_pct', 'Copyright income: tax rate', 15, '%')
+  ]), sect(PEN, [
     V('ipt_premium', 'Individual pension commitment (IPT): yearly contribution of the company', 0), V('ipt_tax_pct', 'IPT: premium tax', 4.4, '%'), V('ipt_cap', 'IPT: maximum contribution allowed (80 % rule, from your insurer; 0 = do not check)', 0)
   ]));
   const beSrlCompanyLines = () => [
+    info('copyright_gross', 'Copyright income paid by the company', fx('if(copyright_regime, min(director_pay * min(copyright_pct, copyright_max_pct) / (100 - min(copyright_pct, copyright_max_pct)), copyright_cap), 0)'), { hideZero: true, sources: ['be_copy'] }),
+    sub('copyright_out', 'Copyright income (paid to you)', 'none', fx('copyright_gross'), { hideZero: true, sources: ['be_copy'], note: 'Deductible for the company. It does not count towards the minimum director pay.' }),
+    cost('mv_employer', 'Meal vouchers, paid by the company', 'mv_days * max(mv_face - mv_employee, 0)', { sources: ['be_mealv', 'be_dir_mv'], note: 'A company director can have them, also without staff, with a written agreement. ' + NOT_IN_CASH }),
+    cost('ho_paid', 'Home-office allowance, paid by the company', 'ho_month * 12', { sources: ['be_telework', 'be_dirpay'], note: 'Tax-free up to the ceiling if you work from home regularly. Do not also put the same home costs through the company.' }),
+    info('mv_disallowed', 'Meal vouchers: part the company cannot deduct', fx('mv_days * max(mv_face - mv_employee - mv_deduct, 0)'), { hideZero: true, sources: ['be_dirpay'], note: 'The company deducts 4 € per voucher when it pays the maximum. The rest is added back to its taxable profit.' }),
     cost('car_company', 'Company car: costs (lease, fuel, insurance)', 'car_cost', { sources: ['be_car'] }),
     beCarSolidarity(),
     privCost(),
@@ -273,8 +313,10 @@
     info('car_disallowed', 'Company car: costs the company cannot deduct', fx('car_cost * (100 - car_deduct_pct) / 100'), { hideZero: true, sources: ['be_car'], note: 'The deductible share depends on the fuel type and the date the car was ordered. Added back to the company\'s taxable profit.' })
   ];
   const beSrlPersonalLines = () => [
+    cost('mv_paid', 'Meal vouchers: your share', 'mv_days * mv_employee'),
     beCarAtn(),
-    info('benefits_taxable', 'Benefits added to your taxable pay', fx('car_atn + ' + PRIV_TAXABLE), { hideZero: true })
+    info('ho_excess', 'Home-office allowance above the tax-free ceiling', fx('max(ho_paid - ho_cap, 0)'), { hideZero: true }),
+    info('benefits_taxable', 'Benefits added to your taxable pay', fx('car_atn + ho_excess + ' + PRIV_TAXABLE), { hideZero: true })
   ];
 
   // Spain
@@ -451,7 +493,7 @@
         ...BE_SELF_VALUES(),
         V('side_threshold', 'Income below which no contributions are due', 1922.16),
         V('other_income', 'Other taxable income this year (your salary or pension)', 30000),
-        V('exempt', 'Tax-free amount', 11180), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
+        V('exempt', 'Tax-free amount', 11550), V('extra_exempt', 'Extra tax-free amount (children, disability)', 0),
         V('communal', 'Municipal surcharge', 7, '%'),
         ...beHousehold()
       ],
@@ -489,10 +531,11 @@
       description: 'One-person SRL that pays you a director salary and pays out the rest as dividends.',
       values: [
         V('director_pay', 'Director pay per year', 51000), V('accountant', 'Accountant per year', 3500), V('company_contribution', 'Company social contribution', 393),
-        V('payout_pct', 'Profit paid out as dividends', 100, '%'), V('company_year', 'Financial year of the company', 3, ''),
+        V('payout_pct', 'Profit paid out as dividends', 100, '%'), V('company_year', 'Financial year of the company', 4, ''),
         V('reduced_rate', 'Reduced corporate tax rate', 20, '%'), V('reduced_band', 'Reduced rate applies up to', 100000), V('standard_rate', 'Standard corporate tax rate', 25, '%'),
         V('min_director_pay', 'Minimum director pay for the reduced rate', 51000), V('min_pay_exempt_years', 'New company: years exempt from the minimum pay', 4, ''),
-        V('div_reduced', 'Dividend withholding from year 3 (VVPRbis)', 18, '%'), V('div_standard', 'Dividend withholding, years 1–2', 30, '%'),
+        V('div_reduced', 'Dividend withholding, reduced (VVPRbis)', 18, '%'), V('div_reduced_year', 'Reduced withholding from the profits of year', 4, ''), V('div_standard', 'Dividend withholding before that', 30, '%'),
+        V('liq_levy_pct', 'Liquidation reserve: levy when set aside', 10, '%'),
         V('dir_flat_pct', 'Director flat-rate expenses', 3, '%'), V('dir_flat_cap', 'Director flat-rate cap', 3200),
         V('soc_min_base', 'Minimum income base for social contributions', 17374.08), V('soc_fund_fee', 'Social fund management fee', 4.05, '%'),
         ...beSrlValues(),
@@ -508,16 +551,19 @@
         ...beSrlCompanyLines(),
         subtotal('company_profit', 'Company profit'),
         info('exp_disallowed', 'Expenses the company cannot deduct (added back to its profit)', data('expenses', 'nondeductible'), { hideZero: true, note: 'The non-deductible part of each expense (e.g. 31 % of restaurant costs in Belgium) is paid by the company but added back to its taxable profit.' }),
-        info('taxable_profit', 'Taxable profit', fx('company_profit + car_disallowed + exp_disallowed'), { hideZero: true }),
-        info('reduced_ok', 'Reduced corporate tax rate applies', fx('or(company_year <= min_pay_exempt_years, director_pay >= min(min_director_pay, taxable_profit))'), { display: 'yesno', sources: ['be_p215'] }),
+        info('taxable_profit', 'Taxable profit', fx('company_profit + car_disallowed + exp_disallowed + mv_disallowed'), { hideZero: true }),
+        info('reduced_ok', 'Reduced corporate tax rate applies', fx('and(or(company_year <= min_pay_exempt_years, director_pay >= min(min_director_pay, taxable_profit)), car_atn <= (director_pay + benefits_taxable) * atn_max_pct / 100)'), { display: 'yesno', sources: ['be_p215', 'be_dirpay'], note: 'The minimum pay (51 000 €, or the taxable profit if lower) is not required in the first four years of a new company, counted from the founder\'s first registration if the company continues their activity. Flat-rate benefits such as a car may be at most 20 % of your pay.' }),
         sub('corporate_tax', 'Corporate tax', 'tax', scale('max(taxable_profit, 0)', [['if(reduced_ok, reduced_band, 0)', 'reduced_rate'], [null, 'standard_rate']]), { sources: ['be_corp', 'be_p215'], note: 'Art. 215 CIR 92.' }),
         subtotal('after_tax', 'Profit after corporate tax'),
         sub('retained', 'Kept in the company', 'retained', fx('max(after_tax, 0) * (100 - payout_pct) / 100'), { hideZero: true, worth: 'company' }),
-        sub('dividend_tax', 'Withholding tax on dividends', 'tax', pct('if(company_year >= 3, div_reduced, div_standard)', 'max(after_tax, 0) * payout_pct / 100'), { sources: ['be_prog'], note: 'Art. 269 CIR 92.' }),
+        sub('dividend_tax', 'Withholding tax on dividends', 'tax', pct('if(company_year >= div_reduced_year, div_reduced, div_standard)', 'max(after_tax, 0) * payout_pct / 100'), { sources: ['be_prog', 'be_div'], note: 'Art. 269 CIR 92. For shares paid in cash from 2026, the reduced rate starts with the profits of the third financial year after the one of the contribution: the fourth year of a new company (the Chamber\'s example: first year closed in 2024, reduced rate from the 2027 year, during it as an interim dividend). Before that it is 30 %. Profits of earlier years also get the reduced rate if they are paid out from then on.' }),
         add('director_pay_in', 'Director pay received', 'none', fixed('director_pay')),
-        sub('director_social', 'Your social contributions', 'social', scale('max(director_pay - director_social, soc_min_base)', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti'] }),
+        add('copyright_in', 'Copyright income received', 'none', fx('copyright_gross'), { hideZero: true, sources: ['be_copy'] }),
+        sub('copyright_tax', 'Tax on copyright income', 'tax', pct('copyright_tax_pct * (1 + communal / 100)', 'copyright_gross'), { hideZero: true, sources: ['be_copy'], note: 'Art. 17 § 1, 5° and 171 CIR 92: 15 %, with no flat-rate expenses unless you hold an arts work certificate. It has to be declared, so the municipal surcharge is counted here to be careful.' }),
+        sub('director_social', 'Your social contributions', 'social', scale('max(director_pay - director_social - plci_paid, soc_min_base)', BE_SOC, { surcharge: 'soc_fund_fee' }), { sources: ['be_inasti'] }),
+        ...bePlciLines('director_pay - director_social'),
         ...beSrlPersonalLines(),
-        info('director_taxable', 'Your taxable pay', fx('director_pay - director_social + extra_taxable')),
+        info('director_taxable', 'Your taxable pay', fx('director_pay - director_social - plci_paid + extra_taxable')),
         beIncomeTax('director_tax', 'Your income tax', 'director_taxable - min(director_taxable * dir_flat_pct / 100, dir_flat_cap)', ['be_rates', 'be_dir']),
         ...extraLines('BE', { taxExpr: 'director_tax', benefits: true }),
         keep()
@@ -836,17 +882,20 @@
   const L = (key, max, step, min) => ({ key, min: min == null ? 0 : min, max, step: step || 1 });
   const PENSION = { BE: L('pension_personal', 'ps_cap2', 50), ES: L('pension_personal', 'pp_cap', 50), IT: L('pension_personal', 'pp_cap', 50) };
   const PROFIT_OK = { expr: 'company_profit >= 0', label: 'The company earns what it pays you (its profit is not negative)' };
+  const PLCI = L('plci_premium', 'plci_cap', 50);
   const BE_PERKS = [L('mv_days', 220, 1), L('ho_month', 'ho_cap / 12', 1)];
   const ES_PERKS = [L('meal_days', 220, 1), L('health_premium', 'health_exempt', 10)];
   const IT_PERKS = [L('buoni_days', 220, 1), L('fringe_amount', 'if(fringe_children, fringe_limit_children, fringe_limit)', 10)];
   const OPTIMIZE = {
     'be-smart': { levers: [PENSION.BE] },
-    'be-self': { levers: [L('use_flat_rate', 1), PENSION.BE] },
-    'be-self-side': { levers: [L('use_flat_rate', 1), PENSION.BE] },
+    'be-self': { levers: [L('use_flat_rate', 1), PLCI, PENSION.BE] },
+    'be-self-side': { levers: [L('use_flat_rate', 1), PLCI, PENSION.BE] },
     'be-employee': { levers: [PENSION.BE, ...BE_PERKS] },
     'be-srl': {
-      levers: [L('director_pay', 'income', 500), L('payout_pct', 100, 5), L('ipt_premium', 'ipt_cap', 100), PENSION.BE],
-      constraints: [PROFIT_OK, { expr: 'ipt_ok', label: 'The IPT contribution stays within the 80 % maximum' }]
+      levers: [L('director_pay', 'income', 500), L('payout_pct', 100, 5), L('copyright_pct', 'if(copyright_regime, copyright_max_pct, 0)', 1), PLCI, L('ipt_premium', 'ipt_cap', 100), PENSION.BE, ...BE_PERKS],
+      constraints: [PROFIT_OK, { expr: 'ipt_ok', label: 'The IPT contribution stays within the 80 % maximum' }],
+      // several years: what is kept waits for the reduced withholding; the rules change after the minimum-pay exemption and when the reduced rate starts
+      plan: { year: 'company_year', payout: 'payout_pct', kept: 'retained', dividend: 'if(company_year >= div_reduced_year, div_reduced, div_standard)', levy: 'liq_levy_pct', turns: ['min_pay_exempt_years + 1', 'div_reduced_year'] }
     },
     'eor-be': { levers: [PENSION.BE, ...BE_PERKS] },
     'es-autonomo': { levers: [PENSION.ES] },
@@ -874,12 +923,13 @@
     'director_pay', 'payout_pct', 'company_year', 'company_pays_cuota', 'contract_gross', 'eor_fee_month',
     'car_catalog', 'car_co2_pct', 'car_age_pct', 'car_cost', 'car_solidarity_month', 'car_own', 'car_price', 'car_km_cost', 'car_km', 'car_pct',
     'mv_days', 'mv_face', 'ho_month', 'meal_days', 'meal_face', 'health_premium', 'buoni_days', 'buoni_face', 'fringe_amount',
-    'private_paid', 'private_bik', 'gi_premium', 'ipt_premium', 'ipt_cap', 'rsu_vest', 'rsu_social_pct', 'contract_foreign', 'contract_fx'];
+    'private_paid', 'private_bik', 'gi_premium', 'ipt_premium', 'ipt_cap', 'plci_premium', 'copyright_pct', 'rsu_vest', 'rsu_social_pct', 'contract_foreign', 'contract_fx'];
   const kindOf = v => (Array.isArray(v.requires) ? 'choice' : INPUTS.includes(v.key) ? 'input' : CHOICES.includes(v.key) ? 'choice' : 'rule');
   PRESETS.forEach(p => p.values.forEach(v => { v.kind = kindOf(v); }));
   /** The questions that open an optional block in the setup wizard: a block's values stay 0 until you answer yes. */
   const SECTION_ASK = {
     [BEN]: 'Does an employer or your company give you benefits: a company car, meal vouchers, insurance, an allowance or private expenses paid for you?',
+    [COPY]: 'Do you write software, documentation or other work whose copyright you could transfer to your company?',
     [OTH]: 'Do you have other income: rent, dividends, interest, capital gains, or sickness or unemployment benefits?',
     [PEN]: 'Do you save for your pension, yourself or through your employer or company?',
     [EQ]: 'Does a foreign employer give you shares or options?',

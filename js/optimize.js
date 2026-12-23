@@ -85,7 +85,7 @@
     });
   }
 
-  /** Everything a search needs, worked out once. opts: { income, weights, levers (overrides), items, start } */
+  /** Everything a search needs, worked out once. opts: { income, weights, levers (overrides), items, minCash, start } */
   function context(scn, a, opts) {
     opts = opts || {};
     const fixed = {};
@@ -101,6 +101,7 @@
       hasPriv: 'private_paid' in base,
       constraints: ((s.optimize || {}).constraints || []).slice(),
       regimes: (s.values || []).filter(v => v.unit === 'yesno' && v.check),
+      minCash: +opts.minCash > 0 ? +opts.minCash : 0,   // the least cash a year the result must leave you
       evals: 0
     };
   }
@@ -134,10 +135,20 @@
     // a condition that names something the scenario no longer has (a renamed line) is left out
     for (const c of ctx.constraints) if (Engine.namesIn(c.expr).every(k => k in vars) && !holds(c.expr)) failed.push(c.label);
     for (const v of ctx.regimes) if (vars[v.key] && !holds(v.check)) failed.push(v.checkFail || v.label);
-    return { point, r, w, score, feasible: !failed.length, failed, values: over, books: a };
+    const short = Math.max(ctx.minCash - (w.cash - privateSpend), 0);
+    if (short > 0.5) failed.push('Leaves less cash than you need');
+    return { point, r, w, score, short, feasible: !failed.length, failed, values: over, books: a };
   }
 
-  const better = (x, y, eps) => (x.feasible !== y.feasible ? x.feasible : x.score > y.score + (eps == null ? 0.01 : eps));
+  /** Is x a better result than y? A result that meets every condition first, then the fewest broken, then the least cash missing, then the value. */
+  function better(x, y, eps) {
+    if (x.feasible !== y.feasible) return x.feasible;
+    if (!x.feasible) {
+      if (x.failed.length !== y.failed.length) return x.failed.length < y.failed.length;
+      if (Math.abs(x.short - y.short) > 0.5) return x.short < y.short;
+    }
+    return x.score > y.score + (eps == null ? 0.01 : eps);
+  }
   const copy = p => ({ vals: Object.assign({}, p.vals), items: Object.assign({}, p.items) });
   function snap(l, x) {
     if (x <= l.min) return l.min;
@@ -150,10 +161,69 @@
     return [...out];
   }
 
+  /** One lever at a time: a grid over its range, then a pattern search that halves its step (so it finds thresholds such as a minimum pay). */
+  function sweep(ctx, best, n, skip) {
+    for (const it of ctx.items) {
+      const p = copy(best.point); p.items[it.id] = p.items[it.id] ? 0 : 1;
+      const e = evaluate(ctx, p);
+      if (better(e, best)) best = e;
+    }
+    for (const l of ctx.levers) {
+      if (!(l.max > l.min) || l.key === skip) continue;
+      const from = best, at = x => { const p = copy(from.point); p.vals[l.key] = x; return evaluate(ctx, p); };
+      if (l.yesno) { const e = at(from.point.vals[l.key] ? 0 : 1); if (better(e, best)) best = e; continue; }
+      const xs = grid(l, n), now = from.point.vals[l.key];
+      if (!xs.includes(now)) xs.push(now);
+      xs.sort((p, q) => p - q);
+      const pts = xs.map(x => (x === now ? from : at(x)));
+      // refine from the best few local peaks, so a threshold between two grid points is not missed
+      const peaks = pts.filter((e, i) => (!pts[i - 1] || !better(pts[i - 1], e)) && (!pts[i + 1] || !better(pts[i + 1], e)))
+        .sort((p, q) => (better(p, q) ? -1 : better(q, p) ? 1 : 0)).slice(0, 3);
+      const spacing = (l.max - l.min) / (n - 1);
+      for (const pk of peaks) {
+        let e = pk, step = spacing;
+        while (step >= l.step) {
+          const x = e.point.vals[l.key];
+          let moved = false;
+          for (const d of [-1, 1]) {
+            const y = snap(l, x + d * step);
+            if (y === x) continue;
+            const f = at(y);
+            if (better(f, e)) { e = f; moved = true; break; }
+          }
+          if (!moved) step /= 2;
+        }
+        if (better(e, best)) best = e;
+      }
+    }
+    return best;
+  }
+
+  /** Two levers at a time: when they share a limit (pay and vouchers out of the same profit), neither can improve alone. */
+  function pairs(ctx, best, scales) {
+    const ls = ctx.levers.filter(l => !l.yesno && l.max > l.min);
+    for (const f of scales) for (let i = 0; i < ls.length; i++) for (let j = 0; j < ls.length; j++) {
+      if (i === j) continue;
+      const li = ls[i], lj = ls[j], si = Math.max((li.max - li.min) * f, li.step);
+      for (const di of [-1, 1]) for (const sj of [(lj.max - lj.min) * f * 4, (lj.max - lj.min)]) for (const dj of [-1, 1]) {
+        for (let k = 0; k < 8; k++) {
+          const p = copy(best.point);
+          p.vals[li.key] = snap(li, p.vals[li.key] + di * si); p.vals[lj.key] = snap(lj, p.vals[lj.key] + dj * sj);
+          if (p.vals[li.key] === best.point.vals[li.key] || p.vals[lj.key] === best.point.vals[lj.key]) break;
+          const e = evaluate(ctx, p);
+          if (!better(e, best)) break;
+          best = e;
+        }
+      }
+    }
+    return best;
+  }
+
   /**
-   * The combination of levers and mixed-use expenses with the most value.
-   * Coordinate search: for each lever a grid over its range, then a pattern search that halves its step
-   * (so it finds thresholds such as a minimum pay); repeated while anything improves.
+   * The combination of levers and mixed-use expenses with the most value: one lever at a time until nothing
+   * improves; then the lever with the widest range (usually the pay) is held at several places while the others
+   * adapt to it, to get out of a local best; then two levers at a time. `coarse` does less of each, for the
+   * searches that run many times.
    */
   function maximize(scn, a, opts) {
     opts = opts || {};
@@ -170,45 +240,21 @@
       const e = evaluate(ctx, p);
       if (better(e, best)) best = e;
     }
-    const n = opts.coarse ? 9 : 25, sweeps = opts.coarse ? 2 : 4;
-    for (let sweep = 0; sweep < sweeps; sweep++) {
-      let improved = false;
-      for (const it of ctx.items) {
-        const p = copy(best.point); p.items[it.id] = p.items[it.id] ? 0 : 1;
-        const e = evaluate(ctx, p);
-        if (better(e, best)) { best = e; improved = true; }
-      }
-      for (const l of ctx.levers) {
-        if (!(l.max > l.min)) continue;
-        const from = best, at = x => { const p = copy(from.point); p.vals[l.key] = x; return evaluate(ctx, p); };
-        if (l.yesno) { const e = at(from.point.vals[l.key] ? 0 : 1); if (better(e, best)) { best = e; improved = true; } continue; }
-        const xs = grid(l, n), now = from.point.vals[l.key];
-        if (!xs.includes(now)) xs.push(now);
-        xs.sort((p, q) => p - q);
-        const pts = xs.map(x => (x === now ? from : at(x)));
-        // refine from the best few local peaks, so a threshold between two grid points is not missed
-        const peaks = pts.filter((e, i) => (!pts[i - 1] || !better(pts[i - 1], e)) && (!pts[i + 1] || !better(pts[i + 1], e)))
-          .sort((p, q) => (better(p, q) ? -1 : better(q, p) ? 1 : 0)).slice(0, 3);
-        const spacing = (l.max - l.min) / (n - 1);
-        let here = from;
-        for (const pk of peaks) {
-          let e = pk, step = spacing;
-          while (step >= l.step) {
-            const x = e.point.vals[l.key];
-            let moved = false;
-            for (const d of [-1, 1]) {
-              const y = snap(l, x + d * step);
-              if (y === x) continue;
-              const f = at(y);
-              if (better(f, e)) { e = f; moved = true; break; }
-            }
-            if (!moved) step /= 2;
-          }
-          if (better(e, here)) here = e;
-        }
-        if (better(here, best)) { best = here; improved = true; }
-      }
-      if (!improved) break;
+    const n = opts.coarse ? 9 : 25;
+    const settle = (e, times) => { for (let i = 0; i < times; i++) { const f = sweep(ctx, e, n); if (!better(f, e)) break; e = f; } return e; };
+    best = settle(best, opts.coarse ? 2 : 4);
+    const wide = ctx.levers.filter(l => !l.yesno && l.unit === '€' && l.max > l.min).sort((x, y) => (y.max - y.min) - (x.max - x.min))[0];
+    if (wide && ctx.levers.length > 1) {
+      const held = grid(wide, opts.coarse ? 5 : 9).map(x => {
+        const p = copy(best.point); p.vals[wide.key] = x;
+        return sweep(ctx, evaluate(ctx, p), 5, wide.key);
+      }).sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0)).slice(0, opts.coarse ? 1 : 2);
+      for (const h of held) { const e = settle(h, 2); if (better(e, best)) best = e; }
+    }
+    for (let i = 0; i < (opts.coarse ? 1 : 3); i++) {
+      const e = pairs(ctx, best, opts.coarse ? [1 / 32] : [1 / 16, 1 / 64, 1 / 256]);
+      if (!better(e, best)) break;
+      best = settle(e, 1);
     }
     // a change must gain at least 1 € to be worth making
     if (base.feasible && !better(best, base, 1)) best = base;
@@ -297,11 +343,87 @@
     });
   }
 
+  /**
+   * Several years of a company, for a scenario with `optimize.plan`:
+   *   { year, payout, kept, dividend, levy, turns }: the keys of the company's year, of the share paid out and of the
+   *   line kept in the company; the withholding on dividends and the liquidation reserve levy (formulas, in %);
+   *   and the years in which the rules change (formulas), so equal years are worked out once.
+   * Each year is optimised with what is kept valued at what it will really leave you: the lowest withholding
+   * still to come. Profit kept is paid out in the first year with that rate. Same books every year; no interest.
+   * opts: as for maximize, plus { years, from } (the company's first year in the plan).
+   * Returns the ways of paying yourself, best first: { id, label, years, cash, reserve, value, feasible }, or null.
+   */
+  function plan(scn, a, opts) {
+    opts = opts || {};
+    const P = (scn.optimize || {}).plan;
+    if (!P || ![P.year, P.payout].every(k => (scn.values || []).some(v => v.key === k))) return null;
+    // an edited scenario may no longer have a value the plan's formulas name
+    const known = Object.assign(baseVars(a), valueMap(scn));
+    if ([P.dividend, P.levy, ...(P.turns || [])].some(x => x && !Engine.namesIn(String(x)).every(k => k in known))) return null;
+    const from = Math.max(Math.round(opts.from || 1), 1), count = Math.min(Math.max(Math.round(opts.years || 5), 1), 10);
+    const last = from + count - 1, W = Object.assign({}, WEIGHTS, opts.weights || {});
+    const base = valueMap(scn), at = (expr, y) => Engine.num(expr, Object.assign(baseVars(a), base, { [P.year]: y }), 0);
+    const regimes = (scn.values || []).filter(v => v.unit === 'yesno' && v.years && +v.value);
+    const list = [];
+    for (let y = from; y <= last; y++) list.push(y);
+    const rate = y => at(P.dividend, y);
+    const lowest = y => Math.min(...list.filter(t => t >= y).map(rate));
+    const turns = [...(P.turns || []).map(t => at(t, from)), ...regimes.map(v => v.years + 1)];
+    const levy = P.levy ? at(P.levy, from) : null;
+    const cache = new Map();
+
+    const yearOf = (y, mode) => {
+      const company = mode === 'close' ? 10000 / (100 + levy) : Math.max(W.company, 100 - lowest(y));
+      const over = { [P.year]: y };
+      for (const v of regimes) if (y > v.years) over[v.key] = 0;
+      const span = turns.filter(t => t <= y).length, key = [mode, span, company].join('|');
+      if (cache.has(key)) return cache.get(key);
+      const lv = Object.assign({}, opts.levers || {});
+      // everything out when that is the choice, or when no later year is cheaper
+      const all = mode === 'out' || (mode === 'keep' && rate(y) <= lowest(y) && 100 - rate(y) >= W.company);
+      if (mode === 'close') lv[P.payout] = { on: true, min: 0, max: opts.minCash > 0 ? 100 : 0 };
+      else lv[P.payout] = { on: true, min: all ? 100 : 0, max: 100 };
+      const s = Engine.withValues(scn, all ? Object.assign(over, { [P.payout]: 100 }) : over);
+      const o = Object.assign({}, opts, { levers: lv, weights: Object.assign({}, W, { company }), coarse: opts.coarse !== false });
+      let e;
+      if (mode === 'now') {
+        const ctx = context(s, a, o), p = { vals: {}, items: {} };
+        for (const it of ctx.items) p.items[it.id] = 0;
+        e = evaluate(ctx, p);
+      } else e = maximize(s, a, o).best;
+      cache.set(key, e);
+      return e;
+    };
+
+    const way = (mode, label) => {
+      let reserve = 0;
+      const years = list.map(y => {
+        const e = yearOf(y, mode), kept = (e.r.lines.find(l => l.key === P.kept) || {}).value || 0;
+        reserve += kept;
+        const pay = mode !== 'close' && reserve > 0.5 && rate(y) <= lowest(y) && 100 - rate(y) >= W.company;
+        const fromReserve = pay ? reserve : 0, tax = fromReserve * rate(y) / 100;
+        reserve -= fromReserve;
+        return { year: y, vals: Object.assign({}, base, e.point.vals), items: e.point.items, cash: e.w.cash - e.w.privateSpend + fromReserve - tax,
+          fromReserve, reserveTax: tax, kept, reserve, rate: rate(y), pension: e.w.pension, perk: e.w.perk, feasible: e.feasible, failed: e.failed };
+      });
+      let closing = 0;
+      if (mode === 'close') { closing = reserve * 100 / (100 + levy); reserve = 0; }
+      const sum = k => years.reduce((t, y) => t + y[k], 0);
+      const cash = sum('cash') + closing;
+      return { id: mode, label, years, cash, closing, reserve, pension: sum('pension'), feasible: years.every(y => y.feasible),
+        value: cash + sum('pension') * W.pension / 100 + sum('perk') * W.perk / 100 + reserve * W.company / 100 };
+    };
+    const ways = [way('keep', 'Keep profit until the dividend rate drops, then pay it out'), way('out', 'Pay all profit out every year'), way('now', 'Your current values, every year')];
+    if (levy != null) ways.push(way('close', 'Put profit in a liquidation reserve and close the company at the end'));
+    // closing the company is not a way to run one: always listed after the others
+    return ways.sort((x, y) => (x.id === 'close') - (y.id === 'close') || (x.feasible !== y.feasible ? (x.feasible ? -1 : 1) : y.value - x.value));
+  }
+
   /** Every scenario at its own best combination, at the same invoice total, best first. optsFor(scn) gives each one's options. */
   function best(scenarios, a, optsFor) {
     return scenarios.map(scn => ({ scn, res: maximize(scn, a, optsFor(scn)) }))
       .sort((x, y) => (x.res.best.feasible !== y.res.best.feasible ? (x.res.best.feasible ? -1 : 1) : y.res.best.score - x.res.best.score));
   }
 
-  return { WEIGHTS, WORTH, ITEMS, countryOf, items, worth, levers, context, evaluate, maximize, minIncome, marginal, curve, best };
+  return { WEIGHTS, WORTH, ITEMS, countryOf, items, worth, levers, context, evaluate, maximize, minIncome, marginal, curve, plan, best };
 });

@@ -3,14 +3,14 @@
 (function () {
   'use strict';
   const { esc, money, number, percent } = UI;
-  const memo = { key: null, out: null, bestKey: null, best: null };
+  const memo = { key: null, out: null, bestKey: null, best: null, planKey: null, plan: null };
 
   const fmtVal = (l, v) => (l.yesno ? (v ? 'Yes' : 'No') : l.unit === '€' ? money(v) : l.unit === '%' ? number(v, 2) + ' %' : number(v, 2) + (l.unit && l.unit !== '' ? ' ' + l.unit : ''));
   const delta = (v, cls) => `<span class="delta ${v > 0.5 ? 'pos' : v < -0.5 ? 'neg' : ''}${cls ? ' ' + cls : ''}">${v > 0.5 ? '+' : v < -0.5 ? '−' : ''}${money(Math.abs(v))}</span>`;
 
   /** The options of a search for one scenario, from the saved settings. */
   function optsFor(scn, o, income) {
-    return { income, weights: o.weights, levers: o.levers[scn.id] || {}, items: Optimize.items(scn, o.items) };
+    return { income, weights: o.weights, levers: o.levers[scn.id] || {}, items: Optimize.items(scn, o.items), minCash: o.need * 12 };
   }
 
   /** The sums shown for a result: from evaluate(). */
@@ -161,6 +161,7 @@
             <small>Empty: your books${S.basis === 'projection' ? ', projected' : S.basis === 'estimate' ? ' (your estimate)' : ''} (${money(a.income)}). For an employer of record, what the company spends on you.</small></div>`
           : `<div class="field"><label for="optTarget">You want, per month</label><input id="optTarget" inputmode="decimal" value="${esc(number(o.target))}"><small>Total value to you, as counted below: ${money(o.target * 12)} a year.</small></div>
             <div class="field"><label for="optHours">Hours you work in a year</label><input id="optHours" inputmode="decimal" value="${esc(number(hours))}"><small>Shared with Compare. About 1 600 h is 46 weeks of 35 h.</small></div>`}
+          <div class="field"><label for="optNeed">Cash you need, per month</label><input id="optNeed" inputmode="decimal" value="${o.need ? esc(number(o.need)) : ''}" placeholder="0"><small>The result must leave at least this in your account. Empty: no minimum.</small></div>
         </div>
       </div>
 
@@ -178,6 +179,15 @@
 
       <div class="actions opt-run"><button type="button" class="primary" id="optRun">${o.mode === 'max' ? 'Find the best mix' : 'Find the least to invoice'}</button><span class="muted" id="optStatus" role="status" aria-live="polite"></span></div>
       <div id="optOut">${out ? outHtml(out, o, hours, scn) : ''}</div>
+
+      ${(eff.optimize || {}).plan ? `<h2 class="section">Plan over several years</h2>
+      <div class="card"><p class="muted">Profit you leave in the company can come out later at a lower dividend rate. This works out each year at its best and compares the ways of paying yourself, at the same invoice total (${money(income)}).</p>
+        <div class="form-grid">
+          <div class="field"><label for="optFrom">Start from company year</label><input id="optFrom" inputmode="numeric" value="${o.from}"><small>1 for a company you are about to open.</small></div>
+          <div class="field"><label for="optYears">Number of years</label><input id="optYears" inputmode="numeric" value="${o.years}"><small>From 2 to 10.</small></div>
+        </div>
+        <div class="actions"><button type="button" id="optPlan">Work out the plan</button><span class="muted" id="optPlanStatus" role="status" aria-live="polite"></span></div>
+        <div id="optPlanOut">${memo.planKey === key ? planHtml(memo.plan, o) : ''}</div></div>` : ''}
 
       <h2 class="section">Best structure</h2>
       <p class="muted">${group ? `Every ${esc(group)} scenario at its own best mix, at the same invoice total (${money(income)}), with the same weights and mixed-use expenses.` : 'Pick a ready-made scenario to rank the structures of its country.'}</p>
@@ -201,6 +211,11 @@
         memo.out = { mode: 'min', min: m, res: m.res };
       }
     }));
+    const planBtn = root.querySelector('#optPlan');
+    if (planBtn) planBtn.addEventListener('click', () => run('#optPlanStatus', () => {
+      memo.planKey = key;
+      memo.plan = Optimize.plan(eff, a, Object.assign({}, opts, { years: o.years, from: o.from }));
+    }));
     const bestBtn = root.querySelector('#optBest');
     if (bestBtn) bestBtn.addEventListener('click', () => run('#optBestStatus', () => {
       memo.bestKey = bestKey;
@@ -213,6 +228,9 @@
       if (el.id === 'optInvoice') { o.invoice = Math.max(UI.parseNum(el.value), 0); return save(); }
       if (el.id === 'optTarget') { const v = UI.parseNum(el.value); if (v > 0) o.target = v; return save(); }
       if (el.id === 'optHours') { const v = UI.parseNum(el.value); cmp.hours = v > 0 ? v : 0; return save(); }
+      if (el.id === 'optNeed') { o.need = Math.max(UI.parseNum(el.value) || 0, 0); return save(); }
+      if (el.id === 'optYears') { o.years = Math.min(Math.max(Math.round(UI.parseNum(el.value)) || 5, 2), 10); return save(); }
+      if (el.id === 'optFrom') { o.from = Math.min(Math.max(Math.round(UI.parseNum(el.value)) || 1, 1), 10); return save(); }
       if (d.weight) { o.weights[d.weight] = Math.min(Math.max(UI.parseNum(el.value), 0), 100); return save(); }
       if (el.id === 'optCurve') { o.curve = el.value; return save(); }
       if (el.id === 'optAdd' && el.value) { const m = (o.levers[scn.id] = o.levers[scn.id] || {}); m[el.value] = { on: true, added: true }; return save(); }
@@ -284,6 +302,35 @@
           <td data-label="Main changes" class="prot">${res.changes.length ? esc(res.changes.slice(0, 3).map(c => c.label.split(':')[0] + ' ' + fmtVal(c, c.to)).join(' · ')) : '<span class="muted">As it is</span>'}</td>
           <td data-label="" class="row-end"><button type="button" class="small" data-open="${esc(scn.id)}">Optimise this one</button></td>
         </tr>`; }).join('')}</tbody></table></div>`;
+  }
+
+  /** The plan over several years: the ways of paying yourself, and the best one year by year. */
+  function planHtml(ways, o) {
+    if (!ways) return '<p>This edited scenario no longer has the values the plan needs. Restore the ready-made one to use it.</p>';
+    const top = ways[0], out = ways.find(w => w.id === 'out'), pay = y => y.vals.director_pay || 0;
+    const some = k => top.years.some(y => (y.vals[k] || 0) > 0);
+    const extra = [['copyright_pct', 'Copyright share', v => number(v, 0) + ' %'], ['plci_premium', 'PLCI', money], ['ipt_premium', 'IPT', money]].filter(([k]) => some(k));
+    return `<div class="tiles">
+        <div class="tile hero"><div class="label">Best way</div><div class="value">${money(top.value)}</div><div class="sub">${esc(top.label)}</div></div>
+        <div class="tile"><div class="label">Cash over ${top.years.length} years</div><div class="value">${money(top.cash)}</div><div class="sub">${money(top.cash / top.years.length / 12)} a month on average</div></div>
+        ${top.id !== 'out' && out ? `<div class="tile"><div class="label">Gain over paying all out each year</div><div class="value">${money(top.value - out.value)}</div><div class="sub">${money((top.value - out.value) / top.years.length)} a year</div></div>` : ''}
+      </div>
+      ${top.feasible ? '' : `<p class="regime-warn" role="status">Not met: ${esc([...new Set(top.years.flatMap(y => y.failed))].join('; '))}.</p>`}
+      <div class="table-wrap"><table class="entries opt-result">
+        <thead><tr><th>Way of paying yourself</th><th class="num">Total value</th><th class="num">Cash</th><th class="num">Pension saving</th><th class="num">Still in the company</th></tr></thead>
+        <tbody>${ways.map(w => `<tr${w === top ? ' class="current"' : ''}><td data-label="" class="opt-label"><b>${esc(w.label)}</b>${w.feasible ? '' : '<div class="sub">Leaves less cash than you need, or breaks another condition</div>'}</td>
+          <td class="num" data-label="Total value">${money(w.value)}</td><td class="num" data-label="Cash">${money(w.cash)}</td><td class="num" data-label="Pension saving">${money(w.pension)}</td><td class="num" data-label="Still in the company">${money(w.reserve)}</td></tr>`).join('')}</tbody></table></div>
+      <h4>${esc(top.label)}, year by year</h4>
+      <div class="table-wrap"><table class="entries">
+        <thead><tr><th>Company year</th><th class="num">Director pay</th>${extra.map(([, l]) => `<th class="num">${l}</th>`).join('')}<th class="num">Profit paid out</th><th class="num">Dividend tax</th><th class="num">Cash to you</th><th class="num">Kept so far</th></tr></thead>
+        <tbody>${top.years.map(y => `<tr><td data-label="Company year"><b>Year ${y.year}</b></td><td class="num" data-label="Director pay">${money(pay(y))}</td>
+          ${extra.map(([k, l, f]) => `<td class="num" data-label="${l}">${f(y.vals[k] || 0)}</td>`).join('')}
+          <td class="num" data-label="Profit paid out">${number(y.vals.payout_pct, 0)} %${y.fromReserve ? `<div class="sub">+ ${money(y.fromReserve)} from earlier years</div>` : ''}</td>
+          <td class="num" data-label="Dividend tax">${number(y.rate, 1)} %</td><td class="num" data-label="Cash to you">${money(y.cash)}</td><td class="num" data-label="Kept so far">${money(y.reserve)}</td></tr>`).join('')}</tbody></table></div>
+      <ul class="notes">
+        <li>Same income and expenses every year, today's rates, no interest. A dividend is normally decided at the general meeting after the year ends, so the cash arrives a few months later, unless the articles allow an interim dividend.</li>
+        <li>A liquidation reserve left for three years ends up at about the same tax as the reduced dividend rate. It wins only if you close the company, and the tax office can tax it again if you restart the same activity within three years.</li>
+      </ul>`;
   }
 
   function apply(scn, res, asNew) {

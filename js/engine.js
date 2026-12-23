@@ -316,17 +316,17 @@
     const lines = scenario.lines || [];
     const n = lines.length, vals = new Array(n).fill(0), errs = new Array(n).fill(null), rules = new Array(n).fill(null);
     const keys = [...new Set(lines.filter(l => l.key).map(l => l.key))];
-    let prev = {}, converged = false, total = 0;
+    let converged = false, total = 0;
+    // one object for the whole run: it holds each line's value from the last pass until the line is worked out again
+    const vars = Object.assign({}, base), prev = new Array(keys.length).fill(0);
+    for (const k of keys) vars[k] = 0;
     for (let pass = 0; pass < 200; pass++) {
-      // one object per pass: line values from the last pass, updated as each line is worked out
-      const vars = Object.assign({}, base);
-      for (const k of keys) vars[k] = prev[k] || 0;
       total = 0;
       for (let i = 0; i < n; i++) {
         const l = lines[i];
         vars.total = total;
         let value = 0, error = null;
-        const rule = {};
+        const rule = l.effect === 'subtotal' ? null : {};
         try {
           value = l.effect === 'subtotal' ? total : lineValue(l, vars, a, rule);
           if (!Number.isFinite(value)) value = 0;
@@ -334,16 +334,14 @@
         if (l.effect === 'add') total += value;
         else if (l.effect === 'subtract') total -= value;
         if (l.key) vars[l.key] = value;
-        vals[i] = value; errs[i] = error; rules[i] = Object.keys(rule).length ? rule : null;
+        vals[i] = value; errs[i] = error; rules[i] = rule;
       }
-      const cur = {};
       let diff = 0;
-      for (const k of keys) { cur[k] = vars[k]; diff = Math.max(diff, Math.abs(cur[k] - (prev[k] || 0))); }
-      prev = cur;
+      for (let i = 0; i < keys.length; i++) { const x = vars[keys[i]]; diff = Math.max(diff, Math.abs(x - prev[i])); prev[i] = x; }
       if (pass > 0 && diff < 1e-6) { converged = true; break; }
       if (!keys.length) { converged = true; break; }
     }
-    const out = lines.map((l, i) => Object.assign({}, l, { value: vals[i], amount: l.effect === 'subtract' ? -vals[i] : vals[i], error: errs[i], rule: rules[i] }));
+    const out = lines.map((l, i) => Object.assign({}, l, { value: vals[i], amount: l.effect === 'subtract' ? -vals[i] : vals[i], error: errs[i], rule: rules[i] && Object.keys(rules[i]).length ? rules[i] : null }));
     const buckets = Object.fromEntries(BUCKETS.map(b => [b, 0]));
     let income = 0;
     for (const l of out) {

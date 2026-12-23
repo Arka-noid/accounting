@@ -7,6 +7,8 @@ Backlog of scenarios and features. Tick an item when it lands, and keep tests an
 - [x] Belgium, self-employed side activity (`be-self-side`)
 - [x] Belgium, starter: reduced minimum base as a regime on `be-self`
 - [x] Belgium, SRL extras: IPT (individual pension commitment) and company car in `be-srl`. The reduced-rate minimum director pay and the 18 % / 30 % dividend withholding were already there.
+- [x] Belgium, SRL: PLCI, meal vouchers, home-office allowance, copyright income (software, from 2026), and a plan over several years with the liquidation reserve
+- [ ] Belgium, SRL: the minimum director pay is indexed every year; put in the 2027 figure once published
 - [x] Belgium, expat regime on more than the EOR scenario (`be-employee`)
 - [x] Spain, tarifa plana as a documented regime; the income-based RETA brackets were already in `es-autonomo`
 - [x] Italy, impatriati regime on `it-srl` (it was already on `it-ordinario` and `eor-it`)

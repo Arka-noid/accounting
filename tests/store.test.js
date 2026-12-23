@@ -113,9 +113,9 @@ test('repair: an unedited preset follows the updated one, an edited one is kept'
 
 test('optimise settings: defaults, and wrong values put back', () => {
   const s = Store.load(memory({}), '2026-12-10');
-  assert.deepStrictEqual(s.settings.optimize, { mode: 'max', invoice: 0, target: 3000, weights: { pension: 80, company: 70, perk: 100 }, items: {}, levers: {}, curve: '' });
+  assert.deepStrictEqual(s.settings.optimize, { mode: 'max', invoice: 0, target: 3000, weights: { pension: 80, company: 70, perk: 100 }, need: 0, years: 5, from: 1, items: {}, levers: {}, curve: '' });
   const t = Store.load(memory({ [Store.KEY]: JSON.stringify({ income: [], expenses: [], scenarios: [], settings: { compare: { target: 4000 }, optimize: { mode: 'min', invoice: -5, weights: { pension: 150, company: 'x' }, items: { home: { amount: 1200 } }, levers: [] } } }) }), '2026-12-10');
-  assert.deepStrictEqual(t.settings.optimize, { mode: 'min', invoice: 0, target: 4000, weights: { pension: 100, company: 70, perk: 100 }, items: { home: { amount: 1200 } }, levers: {}, curve: '' });
+  assert.deepStrictEqual(t.settings.optimize, { mode: 'min', invoice: 0, target: 4000, weights: { pension: 100, company: 70, perk: 100 }, need: 0, years: 5, from: 1, items: { home: { amount: 1200 } }, levers: {}, curve: '' });
 });
 
 test('repair gives an edited preset what the optimiser needs, keeping the user\'s own tags', () => {
@@ -136,4 +136,23 @@ test('repair: reminder settings get defaults and keep valid choices', () => {
   assert.deepStrictEqual(s.settings.reminders, { on: false, lead: [7, 3, 1], auto: false, notify: true });
   assert.deepStrictEqual(s.calDone, {});
   assert.deepStrictEqual(Store.repair({}, '2026-12-10').settings.reminders, { on: true, lead: [7, 1, 0], auto: false, notify: false });
+});
+
+test('repair: an edited Belgian company gets the corrected dividend year and tax-free amount, and keeps its own figures', () => {
+  const Presets = require('../js/presets.js'), Engine = require('../js/engine.js');
+  const old = Object.assign(Presets.preset('be-srl'), { edited: true });
+  const v = (s, k) => s.values.find(x => x.key === k);
+  old.values = old.values.filter(x => !['div_reduced_year', 'liq_levy_pct'].includes(x.key));
+  v(old, 'exempt').value = 11180; v(old, 'director_pay').value = 33000; v(old, 'company_year').value = 3;
+  old.lines.find(l => l.key === 'dividend_tax').calc.rate = 'if(company_year >= 3, div_reduced, div_standard)';
+  const s = Store.repair({ income: [], expenses: [], scenarios: [JSON.parse(JSON.stringify(old))], active: 'be-srl' }, '2026-12-10');
+  const srl = s.scenarios.find(x => x.id === 'be-srl');
+  assert.strictEqual(v(srl, 'exempt').value, 11550);
+  assert.strictEqual(v(srl, 'director_pay').value, 33000);
+  const r = Engine.run(srl, Engine.aggregate({ income: [{ date: '2026-03-01', amount: 90000 }], expenses: [] }, { year: 2026 }));
+  assert.deepStrictEqual(r.errors, []);
+  assert.strictEqual(r.lines.find(l => l.key === 'dividend_tax').rule.rate, 30);
+  // a figure the user changed is left alone
+  v(old, 'exempt').value = 12000;
+  assert.strictEqual(v(Store.repair({ income: [], expenses: [], scenarios: [old], active: 'be-srl' }, '2026-12-10').scenarios.find(x => x.id === 'be-srl'), 'exempt').value, 12000);
 });

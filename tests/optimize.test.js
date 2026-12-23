@@ -116,7 +116,7 @@ test('Belgian employee: meal vouchers and home-office allowance up to their tax-
 
 test('mixed-use expenses: the business share goes through when it saves tax', () => {
   const self = P('be-self');
-  const res = Optimize.maximize(self, A, { items: item(self, 'phone', { amount: 2000, share: 50 }), levers: { pension_personal: { on: false } } });
+  const res = Optimize.maximize(self, A, { items: item(self, 'phone', { amount: 2000, share: 50 }), levers: { pension_personal: { on: false }, plci_premium: { on: false } } });
   assert.strictEqual(res.through.length, 1);
   const saved = res.best.score - res.base.score;
   assert.ok(saved > 300 && saved < 1000, `${saved}`);   // ~ 1 000 € deducted at a marginal rate of about 50 %
@@ -201,4 +201,54 @@ test('employer of record: the invoice total is the company\'s budget, not the co
   const s = Engine.withValues(P('eor-be'), { contract_gross: 60000 });
   const res = Optimize.maximize(s, A, { levers: { pension_personal: { on: false }, mv_days: { on: false }, ho_month: { on: false } } });
   assert.ok(Math.abs(res.best.r.income - A.income) < 0.01);
+});
+
+test('maximize: finds a mix that needs two values to move together', () => {
+  // cases the one-value-at-a-time search missed by 500 € and more
+  const at = income => Engine.withIncome(Object.assign({}, A, { expenses: 6000, deductible: 6000, byCategory: {} }), income);
+  // pay at the minimum for the reduced corporate tax rate, together with a higher PLCI premium
+  const srl = Engine.withValues(P('be-srl'), { company_year: 6 });
+  assert.ok(Optimize.maximize(srl, at(160000), {}).values.director_pay >= 51000);
+  // lower pay to make room for meal vouchers out of the same small profit
+  assert.strictEqual(Optimize.maximize(Engine.withValues(P('be-srl'), { company_year: 1, copyright_regime: 1 }), at(30000), {}).values.mv_days, 220);
+});
+
+test('maximize: the least cash you need is a condition', () => {
+  const srl = Engine.withValues(P('be-srl'), { company_year: 1 }), w = { company: 95 };
+  const free = Optimize.maximize(srl, A, { weights: w }), need = Optimize.maximize(srl, A, { weights: w, minCash: 36000 });
+  assert.ok(free.best.w.cash < 30000);
+  assert.ok(need.best.feasible && need.best.w.cash >= 35999.5, `${need.best.w.cash}`);
+  assert.ok(need.best.score <= free.best.score);
+  assert.ok(!Optimize.maximize(srl, A, { weights: w, minCash: 200000 }).best.feasible);
+});
+
+test('plan: profit waits for the reduced dividend rate, and every euro is counted once', () => {
+  const srl = P('be-srl'), ways = Optimize.plan(srl, A, { years: 5, from: 1, minCash: 18000 });
+  const by = id => ways.find(w => w.id === id), keep = by('keep');
+  assert.deepStrictEqual(ways.map(w => w.id), ['keep', 'out', 'now', 'close']);
+  assert.ok(ways.every(w => w.years.length === 5));
+  assert.ok(keep.feasible && keep.years.every(y => y.cash >= 17999));
+  assert.ok(keep.value > by('out').value + 5000, `${keep.value} ${by('out').value}`);
+  assert.deepStrictEqual(keep.years.map(y => y.rate), [30, 30, 30, 18, 18]);
+  // what was kept in years 1 to 3 comes out in year 4, at 18 %, and nothing is left
+  assert.ok(keep.years[2].reserve > 0 && keep.years[2].fromReserve === 0);
+  assert.ok(Math.abs(keep.years[3].fromReserve - keep.years.slice(0, 4).reduce((t, y) => t + y.kept, 0)) < 0.01);
+  assert.ok(Math.abs(keep.years[3].reserveTax - keep.years[3].fromReserve * 0.18) < 0.01);
+  assert.strictEqual(keep.reserve, 0);
+  // the plan's figures match running each year by itself
+  for (const y of keep.years) {
+    const r = Engine.run(Engine.withValues(srl, Object.assign({}, y.vals, { company_year: y.year })), A);
+    assert.ok(Math.abs(r.net + y.fromReserve - y.reserveTax - y.cash) < 0.01, `year ${y.year}`);
+  }
+  // closing the company: what is kept, less the 10 % levy
+  const close = by('close'), kept = close.years.reduce((t, y) => t + y.kept, 0);
+  assert.ok(Math.abs(close.closing - kept / 1.1) < 0.01);
+});
+
+test('plan: too short to reach the reduced rate, and scenarios without one', () => {
+  const ways = Optimize.plan(P('be-srl'), A, { years: 2, from: 1 });
+  assert.ok(ways.find(w => w.id === 'keep').years.every(y => y.rate === 30));
+  assert.strictEqual(Optimize.plan(P('be-self'), A, {}), null);
+  const edited = P('be-srl'); edited.values = edited.values.filter(v => v.key !== 'liq_levy_pct');
+  assert.strictEqual(Optimize.plan(edited, A, {}), null);
 });

@@ -86,6 +86,23 @@
     return e;
   }
 
+  /**
+   * An edited Belgian preset keeps its own figures, so two rules that were out of date are corrected where they
+   * were left untouched: the 2026 tax-free amount (law of 15 July 2026) and the year the reduced dividend rate starts.
+   */
+  function belgium2026(mine, p) {
+    if (p.group !== 'Belgium') return;
+    const value = k => (mine.values || []).find(v => v.key === k), exempt = value('exempt');
+    if (exempt && +exempt.value === 11180) exempt.value = 11550;
+    const line = (mine.lines || []).find(l => l.key === 'dividend_tax');
+    if (line && line.calc && line.calc.rate === 'if(company_year >= 3, div_reduced, div_standard)') {
+      for (const k of ['div_reduced_year', 'liq_levy_pct']) if (!value(k)) mine.values.push(Object.assign({}, p.values.find(v => v.key === k)));
+      line.calc.rate = 'if(company_year >= div_reduced_year, div_reduced, div_standard)';
+      line.note = p.lines.find(l => l.key === 'dividend_tax').note;
+      for (const [k, was] of [['div_reduced', 'Dividend withholding from year 3 (VVPRbis)'], ['div_standard', 'Dividend withholding, years 1–2']]) if (value(k) && value(k).label === was) value(k).label = p.values.find(v => v.key === k).label;
+    }
+  }
+
   /** Settings of the Optimise page, with anything missing or wrong put back to its default. */
   function optimizeSettings(o, compare) {
     o = o && typeof o === 'object' ? o : {};
@@ -97,6 +114,8 @@
       invoice: +o.invoice > 0 ? +o.invoice : 0,
       target: +o.target > 0 ? +o.target : (compare && +compare.target > 0 ? +compare.target : 3000),
       weights: { pension: pct(w.pension, 80), company: pct(w.company, 70), perk: pct(w.perk, 100) },
+      need: +o.need > 0 ? +o.need : 0,                                        // the least cash a month the result must leave
+      years: Math.min(Math.max(Math.round(+o.years) || 5, 2), 10), from: Math.min(Math.max(Math.round(+o.from) || 1, 1), 10),   // the plan over several years
       items: obj(o.items),
       levers: obj(o.levers),
       curve: typeof o.curve === 'string' ? o.curve : ''
@@ -140,6 +159,7 @@
       if (!mine) s.scenarios.push(p);
       else if (mine.preset === p.id && !mine.edited) Object.assign(mine, p);   // never edited: follow the updated preset (new regimes, fixed figures)
       else if (mine.preset === p.id) {
+        belgium2026(mine, p);
         mine.group = p.group;   // the drop-down group is not editable: follow the preset's
         mine.optimize = p.optimize;   // what the Optimise page may change follows the preset
         // what a line is worth to you (pension, kept in the company, benefit), unless you set it yourself
